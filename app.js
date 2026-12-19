@@ -820,6 +820,7 @@
     var prompt = String(promptEl.value || '').trim();
     var errEl = $('gen-error');
     errEl.hidden = true;
+    clearPhotoError();
     if (!prompt && !state.photo) {
       errEl.textContent = '프롬프트를 적거나 사진을 첨부해 주세요.';
       errEl.hidden = false;
