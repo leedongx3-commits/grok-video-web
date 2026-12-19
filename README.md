@@ -1,6 +1,6 @@
-# 🎬 Grok 영상 스튜디오 (`grok-video-web`)
+# ✨ Grok 스튜디오 (`grok-video-web`)
 
-Google 로그인 뒤에만 열리는 개인용 **Grok 영상 생성 · 사진 수정 웹앱**입니다.
+Google 로그인 뒤에만 열리는 개인용 **Grok 이미지 생성 · 연속 수정 · 영상 생성 웹앱**입니다.
 GitHub Pages(정적 프런트엔드) + 비공개 중계 서버 `ai-office-relay` 조합으로 동작하며,
 **xAI API 키는 이 저장소에 없고 중계 서버의 환경변수(`XAI_API_KEY`)에만** 있습니다.
 
@@ -9,7 +9,20 @@ GitHub Pages(정적 프런트엔드) + 비공개 중계 서버 `ai-office-relay`
 
 ## 화면
 
-상단 탭으로 두 가지 작업을 오갑니다: **🎬 영상 만들기** | **🖼️ 사진 수정** (선택은 탭 `sessionStorage`에만 기억).
+상단 탭으로 세 가지 작업을 오갑니다: **✨ 이미지 만들기** | **🖼️ 사진 수정** | **🎬 영상 만들기**. 첫 화면은 **✨ 이미지 만들기**이고, 탭 선택은 `sessionStorage`에만 기억합니다.
+
+### ✨ 이미지 만들기 (Text-to-Image · 연속 수정)
+
+- **프롬프트** — 만들고 싶은 장면을 글로 적습니다(1~2000자). 분위기·색감·구도를 함께 적으면 원하는 그림에 가까워집니다.
+- **모델** — `grok-imagine-image`(기본, $0.02/장) / `grok-imagine-image-2.0`(서버가 1K · Low 로 고정, $0.04/장)
+- **화면비** — `1:1` · `16:9` · `9:16` · `4:3` · `3:4`
+- **예상 비용** — 생성은 입력 이미지가 없어 출력 1장만 과금(2026-12-19 docs.grok.com/developers/pricing): `grok-imagine-image` $0.02, `grok-imagine-image-2.0` 1K·Low $0.04. 실제 과금은 응답의 `cost_usd`.
+- **결과 카드** — 생성 이미지 + **↗ 새 탭에서 열기** · **⬇ 다운로드**, 실제 과금·화면비·크기·xAI 보정 프롬프트.
+- **🔁 이 결과 계속 수정 (인라인)** — 결과 바로 아래 입력칸에 다음 지시(예: "배경을 밤으로 바꿔 줘")를 적고 **🔁 바로 수정 적용**(1장 편집 = 입력 1장 + 출력 1장: Image $0.022 · Image 2.0 $0.05)을 누르면, 지금 보고 있는 이미지를 `1번 · 원본`으로 놓고 `POST /api/grok-image/edit` 로 이어서 고칩니다. 다시 다운로드·업로드하지 않아도 됩니다.
+- **수정 단계 스트립** — `원본 → 1차 → 2차 → 3차…` 썸네일을 눌러 어느 단계든 보고·다운로드·영상 전환·다시 수정할 수 있습니다. 되돌아간 단계에서 다시 고치면 그 뒤 단계는 새 결과로 바뀝니다.
+- **🔁 이 사진 수정하기** — 지금 보고 있는 단계를 **🖼️ 사진 수정** 탭에 **1번 · 원본**으로 옮기고 명령 입력칸으로 포커스를 줍니다(참고 사진을 더해 합성할 때).
+- **🎬 이 사진으로 영상 만들기** — 지금 보고 있는 단계를 **🎬 영상 만들기** 탭의 사진 첨부로 옮깁니다.
+- **최근 이미지 생성** — `localStorage` 에 메타데이터만 저장(프롬프트·모델·화면비·과금·시간·단계 수). 이미지(base64)는 세션 메모리에만 두고 저장하지 않습니다.
 
 ### 🎬 영상 만들기
 
@@ -49,13 +62,14 @@ GitHub Pages(정적 프런트엔드) + 비공개 중계 서버 `ai-office-relay`
   | `grok-imagine-image` (기본) | $0.002/장 | $0.02 | $0.022 | $0.024 | $0.026 |
   | `grok-imagine-image-2.0` | $0.01/장 | $0.04 (1K·Low) | $0.05 | $0.06 | $0.07 |
 - **결과 카드** — Before(1번 원본) / After(수정본) 나란히 비교, **↗ 새 탭에서 열기**(blob URL) · **⬇ 다운로드**, 실제 과금(응답의 `cost_usd`), xAI 보정 프롬프트가 있으면 표시.
+- **수정 단계 스트립 · 🔁 이 결과 계속 수정 (인라인)** — 편집 결과 바로 아래에서 이어서 명령을 적고 **🔁 바로 수정 적용**으로 계속 고칠 수 있습니다. `원본 → 1차 → 2차…` 썸네일을 눌러 아무 단계나 다시 보고·다운로드·영상 전환·재수정할 수 있습니다.
 - **🎬 이 사진으로 영상 만들기** — 수정본을 그대로 `영상 만들기` 탭의 사진 첨부 칸으로 옮겨 줍니다(긴 변 1280px로 다시 축소). 응답이 URL만 준 경우 브라우저가 다른 출처에서 받지 못하면(CORS) 우클릭/길게 눌러 저장하라고 안내합니다.
 - **최근 사진 수정** — `localStorage` 에 **메타데이터만** 저장(명령·모델·입력 장수·크기·과금·시간). 사진과 편집 이미지는 용량을 아끼려고 저장하지 않고 이 탭(세션)에만 잠시 둡니다. 새로 고침 후에는 기록만 보이고 이미지는 미보관 안내가 나옵니다.
 
 ## 구조
 
 ```
-index.html   화면 (로그인 게이트 + 모드 탭 + 영상 만들기 + 사진 수정)
+index.html   화면 (로그인 게이트 + 모드 탭 3개 + 이미지 만들기 + 사진 수정 + 영상 만들기)
 config.js    GOOGLE_CLIENT_ID(공개 값) · RELAY_BASE_URL
 app.js       로그인, 모드 전환, 폼, 비용 계산, 5초 폴링, 사진 축소, localStorage
 styles.css   모바일 우선, 라이트/다크 모드
@@ -68,11 +82,12 @@ styles.css   모바일 우선, 라이트/다크 모드
 | POST | `/api/grok-video/generate` | `{prompt, model, duration(1~15), resolution, aspect_ratio, image_data_url?}` → `{request_id, has_image, aspect_ratio, ...}` |
 | POST | `/api/grok-video/extend` | `{prompt, model:"grok-imagine-video", video_url, duration(2~10)}` → `{request_id, is_extension:true, ...}` (기존 status 로 폴링) |
 | GET | `/api/grok-video/status/{request_id}` | 정리된 `status`(pending/done/failed/expired), `video_url`, `video_duration`, `cost_usd`, `error` |
-| POST | `/api/grok-image/edit` | `{prompt, model, image_data_urls:[1~5장]}` (또는 `image_data_url`) → `{model, image_count, image_url, b64_json, mime_type, revised_prompt, cost_usd}` |
+| POST | `/api/grok-image/generate` | `{prompt, model, aspect_ratio(1:1·16:9·9:16·4:3·3:4)}` → `{model, aspect_ratio, b64_json, mime_type, revised_prompt, cost_usd}` (Text-to-Image) |
+| POST | `/api/grok-image/edit` | `{prompt, model, image_data_urls:[1~5장]}` (또는 `image_data_url`) → `{model, image_count, image_url, b64_json, mime_type, revised_prompt, cost_usd}` (계속 수정도 같은 API) |
 
 ## 보안 메모
 
 - 이 저장소에는 개인 이메일·API 키·비밀값이 들어가지 않습니다. `GOOGLE_CLIENT_ID` 는 공개 OAuth 클라이언트 ID 입니다.
 - 로그인은 서버의 허용 이메일 목록과 Google 토큰 검증을 통과한 계정만 가능합니다.
-- 생성·연장·사진 수정 API 는 `Authorization: Bearer <세션 토큰>` 이 없으면 `401` 을 돌려줍니다.
+- 이미지 생성·사진 수정·영상 생성·연장 API 는 `Authorization: Bearer <세션 토큰>` 이 없으면 `401` 을 돌려줍니다.
 - 사진은 요청에만 실려 xAI 로 가고 이 저장소·`localStorage` 에 남지 않습니다.

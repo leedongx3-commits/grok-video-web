@@ -393,19 +393,23 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 
 /* ═══════════════════════════════════════════════════ 모드 전환 탭 */
 .mode-switch {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-  padding: 5px; box-shadow: var(--shadow);
+  padding: 4px; box-shadow: var(--shadow);
 }
 .mode-tab {
   border: 0; background: transparent; color: var(--ink-muted);
-  min-height: 44px; border-radius: 10px; font-size: 14px; font-weight: 800;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; border-radius: 10px; font-size: 13.5px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 0 4px; white-space: nowrap;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 .mode-tab:hover { color: var(--ink); }
 .mode-tab.is-active { background: var(--accent); color: var(--accent-ink); }
 .mode-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 430px) {
+  .mode-tab { font-size: 12px; letter-spacing: -0.02em; gap: 2px; }
+}
 
 /* ═══════════════════════════════════════════ 사진 수정 — 여러 장 */
 .edit-photo-drop { cursor: pointer; }
@@ -460,6 +464,52 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ba-caption { font-size: 12px; font-weight: 700; color: var(--ink-2); text-align: center; }
 .edit-to-video { width: 100%; min-height: 46px; font-size: 14px; font-weight: 800; border-radius: 12px; }
 .status-badge.is-meta { background: var(--surface-2); color: var(--ink-muted); border: 1px solid var(--border); }
+
+/* ═══════════════════════════════ 생성 이미지 결과 · 수정 단계 · 계속 수정 */
+.image-result { display: flex; flex-direction: column; gap: 10px; }
+.result-image {
+  width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--border); display: block;
+}
+.steps-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.steps-label { font-size: 12.5px; font-weight: 700; color: var(--ink-2); line-height: 1.4; }
+.step-strip {
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+}
+.step-item {
+  flex: 0 0 auto; width: 86px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 1.5px solid var(--border); background: var(--surface-2); color: var(--ink-2);
+  border-radius: 12px; padding: 5px 5px 4px; cursor: pointer;
+}
+.step-item:hover { border-color: var(--border-strong); }
+.step-item.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.step-item.is-static { cursor: default; }
+.step-item.is-static:hover { border-color: var(--border); }
+.step-item:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.step-thumb {
+  width: 72px; height: 72px; object-fit: cover; border-radius: 8px; display: block;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.step-name { font-size: 11.5px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.step-item.is-active .step-name::after { content: ' ✓'; }
+.followup-panel {
+  display: flex; flex-direction: column; gap: 9px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 14px; padding: 12px; background: var(--surface-2);
+}
+.followup-head { display: flex; flex-direction: column; gap: 2px; }
+.followup-title { font-size: 14px; font-weight: 800; }
+.followup-sub { font-size: 12px; color: var(--ink-muted); line-height: 1.45; word-break: break-word; }
+.followup-input { min-height: 66px; font-size: 13.5px; }
+.followup-btn { width: 100%; min-height: 46px; font-size: 14px; font-weight: 800; border-radius: 12px; }
+.result-actions { display: flex; flex-direction: column; gap: 8px; }
+.result-actions .btn { width: 100%; min-height: 46px; font-size: 14px; font-weight: 800; border-radius: 12px; }
+.image-actions-note { margin: -2px 0 0; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; }
+@media (min-width: 560px) {
+  .result-actions { flex-direction: row; }
+  .result-actions .btn { flex: 1; }
+}
 
 /* ═══════════════════════════════════════════ 영상 이어서 연장 */
 .extend-panel {

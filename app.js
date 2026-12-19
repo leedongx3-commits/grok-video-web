@@ -1,11 +1,13 @@
 /*!
- * grok-video-web — 🎬 Grok 영상 스튜디오 (영상 만들기 · 🖼️ 사진 수정)
+ * grok-video-web — ✨ Grok 스튜디오 (이미지 만들기 · 사진 수정 · 영상 만들기)
  *
  * 정적 프런트엔드입니다. 공개 저장소(GitHub Pages)에 올라가므로
  * 개인정보 · API 키 · 비밀값은 이 파일에 두지 않습니다.
  *  · 로그인: Google Identity Services ID 토큰 → POST /api/auth/google → 24시간 세션 토큰
  *  · 세션 토큰은 sessionStorage 에만 보관하고, API 가 401 이면 즉시 로그아웃합니다.
  *  · 영상 생성/조회: 인증된 ai-office-relay /api/grok-video/* (xAI 키는 서버에만 있음)
+ *  · 이미지 생성(T2I): 인증된 ai-office-relay /api/grok-image/generate (xAI 키는 서버에만 있음)
+ *  · 연속 수정: 같은 결과를 /api/grok-image/edit 로 이어 고치며 단계(원본→1차→2차…)는 세션 메모리에만 둔다
  *  · 사진 수정(I2I): 인증된 ai-office-relay /api/grok-image/edit (xAI 키는 서버에만 있음)
  *  · 최근 기록: 이 브라우저 localStorage 에 메타데이터만 저장 (사진·편집 이미지는 저장 안 함)
  */
@@ -19,8 +21,10 @@
   var MODE_KEY = 'grok-video.mode';
   var RECENT_KEY = 'grok-video.recent.v1';
   var EDIT_RECENT_KEY = 'grok-video.edits.v1';
+  var IMAGE_RECENT_KEY = 'grok-video.images.v1';
   var RECENT_MAX = 30;
   var EDIT_RECENT_MAX = 30;
+  var IMAGE_RECENT_MAX = 30;
   var POLL_INTERVAL_MS = 5000;
   var POLL_MAX_ATTEMPTS = 180; // 5초 × 180 = 15분
   var AUTH_RETRY_DELAY_MS = 1500;
@@ -73,6 +77,30 @@
   var EDIT_PHOTO_MAX_LONG_SIDE = 1280;
   var EDIT_PHOTO_JPEG_QUALITY = 0.82;
 
+  // 이미지 생성(Text-to-Image) 모델 — xAI 공식 단가 (2026-12-19 docs.grok.com/developers/pricing)
+  //  · 생성은 입력 이미지가 없어 출력 1장만 과금: Image $0.02 · Image 2.0 $0.04(1K·Low)
+  //  · 계속 수정(edit)은 입력 1장 + 출력 1장: Image $0.022 · Image 2.0 $0.05
+  var IMAGE_MODELS = [
+    {
+      id: 'grok-imagine-image',
+      name: 'Image (1.0)',
+      tag: '기본 · 최저가',
+      desc: '생성 $0.02/장 · 편집 $0.022/장 · 빠르고 저렴해요',
+      genPrice: 0.02,
+      inputPrice: 0.002,
+      outputPrice: 0.02
+    },
+    {
+      id: 'grok-imagine-image-2.0',
+      name: 'Image 2.0',
+      tag: '고화질',
+      desc: '생성 $0.04/장(1K·Low) · 편집 $0.05/장 · 세밀한 표현',
+      genPrice: 0.04,
+      inputPrice: 0.01,
+      outputPrice: 0.04
+    }
+  ];
+
   // 영상 연장(Video Extension) — xAI 문서: grok-imagine-video 전용, 뒷부분 2~10초, 원본 2~15초
   var EXTEND_OUTPUT_RATE = { '480p': 0.05, '720p': 0.07 };
   var EXTEND_INPUT_RATE = 0.01;     // grok-imagine-video 비디오 입력 $0.01/초
@@ -124,8 +152,17 @@
     submitting: false,
     photo: null,
     photoDragDepth: 0,
+    // 이미지 만들기 탭 (첫 화면)
+    mode: 'image',
+    imageModel: 'grok-imagine-image',
+    imageAspect: '1:1',
+    imageRecent: [],      // localStorage 에는 메타데이터만
+    imageChains: {},      // 세션 메모리: chainId -> { id, steps: [...], activeIndex }
+    imageActiveChainId: null,
+    imagePending: null,   // { prompt, model, aspectRatio, error? }
+    imageSubmitting: false,
+    imageFollowupSubmitting: false,
     // 사진 수정 탭
-    mode: 'video',
     editModel: 'grok-imagine-image',
     editPhotos: [],      // 최대 5장 — [0] 이 1번(원본), 나머지는 참고
     editRecent: [],
@@ -1481,13 +1518,16 @@
     delete state.editResults[id];
   }
 
-  function showEditPending(prompt, model, photos) {
+  function showEditPending(prompt, model, beforeUrl, inputCount, extra) {
     state.editPending = {
       prompt: prompt,
       model: model,
-      beforeUrl: photos[0].dataUrl,
-      inputCount: photos.length,
-      error: null
+      beforeUrl: beforeUrl,
+      inputCount: inputCount,
+      error: null,
+      stepIndex: (extra && extra.stepIndex) ? extra.stepIndex : 1,
+      parentId: (extra && extra.parentId) ? extra.parentId : null,
+      chainId: (extra && extra.chainId) ? extra.chainId : null
     };
     state.editActiveId = null;
     renderEditResult();
@@ -1547,72 +1587,29 @@
     var btn = $('edit-btn');
     btn.disabled = true;
     btn.textContent = '사진 수정하는 중…';
-    showEditPending(prompt, state.editModel, photos);
+    showEditPending(prompt, state.editModel, photos[0].dataUrl, photos.length, null);
+    updateEditFollowupCost();
 
     api('POST', '/api/grok-image/edit', payload).then(function (res) {
       state.editSubmitting = false;
       btn.disabled = false;
-      var after = null;
-      var mimeType = 'image/jpeg';
-      if (res && typeof res.b64_json === 'string' && res.b64_json) {
-        mimeType = (res.mime_type && /^image\//i.test(res.mime_type)) ? res.mime_type : 'image/jpeg';
-        after = 'data:' + mimeType + ';base64,' + res.b64_json;
-      } else if (res && safeUrl(res.image_url)) {
-        after = safeUrl(res.image_url);
-      }
-      if (!after) {
-        showEditFailure('서버 응답에 편집된 이미지가 없어요.');
-        updateEditCost();
-        return;
-      }
-      var now = new Date().toISOString();
-      var item = {
-        id: genId('ge'),
+      var ok = completeEditSuccess({
         prompt: prompt,
-        model: res.model || payload.model,
-        inputCount: photos.length,
-        revisedPrompt: res.revised_prompt || null,
-        costUsd: (typeof res.cost_usd === 'number') ? res.cost_usd : null,
-        width: null,
-        height: null,
-        createdAt: now
-      };
-      state.editResults[item.id] = {
-        beforeUrl: photos[0].dataUrl,
-        afterUrl: after,
-        mimeType: mimeType,
-        ext: mimeType === 'image/png' ? '.png' : (mimeType === 'image/webp' ? '.webp' : '.jpg'),
-        blobUrl: null
-      };
-      state.editPending = null;
-      state.editActiveId = item.id;
-      state.editRecent.unshift(item);
-      if (state.editRecent.length > EDIT_RECENT_MAX) {
-        var dropped = state.editRecent.splice(EDIT_RECENT_MAX);
-        dropped.forEach(function (d) { revokeEditResult(d.id); });
-      }
-      saveEditRecent();
-      promptEl.value = '';
-      updateEditPromptCount();
-      updateEditCost();
-      renderEditRecent();
-      renderEditResult();
-      $('edit-result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      showToast('사진 수정이 끝났어요. 같은 사진에 다른 명령으로 한 번 더 고칠 수도 있어요.', 4200);
-      probeImageSize(after, function (w, h) {
-        if (!w || !h) return;
-        var cur = currentEditItem();
-        if (!cur || cur.id !== item.id) return;
-        cur.width = w;
-        cur.height = h;
-        saveEditRecent();
-        renderEditRecent();
-        renderEditResult();
+        model: state.editModel,
+        inputUrls: photos.map(function (p) { return p.dataUrl; }),
+        res: res,
+        parentItem: null,
+        clearField: promptEl,
+        countFn: updateEditPromptCount,
+        scroll: true
       });
+      if (!ok) updateEditCost();
+      updateEditFollowupCost();
     }, function (err) {
       state.editSubmitting = false;
       btn.disabled = false;
       updateEditCost();
+      updateEditFollowupCost();
       if (err && err.status === 401) { handleUnauthorized(); return; }
       var text = (err && err.detail) ? err.detail : ((err && err.message) || '요청을 보내지 못했어요.');
       if (err && err.status === 403) text = '이 계정으로는 사용할 수 없어요.';
@@ -1685,6 +1682,15 @@
     if (beforeImg.getAttribute('src') !== result.beforeUrl) beforeImg.setAttribute('src', result.beforeUrl);
     if (afterImg.getAttribute('src') !== result.afterUrl) afterImg.setAttribute('src', result.afterUrl);
 
+    var stepNo = item.stepIndex || 1;
+    var beforeCap = $('edit-before-caption');
+    var afterCap = $('edit-after-caption');
+    if (beforeCap) beforeCap.textContent = stepNo > 1 ? 'Before · ' + (stepNo - 1) + '차 결과' : 'Before · 1번 원본';
+    if (afterCap) afterCap.textContent = 'After · ' + stepNo + '차 수정';
+    renderEditSteps(item);
+    var fbErr = $('edit-followup-error'); if (fbErr) fbErr.hidden = true;
+    updateEditFollowupCost();
+
     // data URL 은 새 탭 열기가 막히므로 blob URL 로 바꿔 둔다(이 탭 세션 동안만 재사용)
     var linkUrl = result.afterUrl;
     var linkExt = result.ext || '.jpg';
@@ -1748,6 +1754,7 @@
       var head = el('span', 'recent-head');
       head.appendChild(el('span', 'status-badge ' + (hasImg ? 'is-done' : 'is-meta'), hasImg ? '완료' : '이미지 미보관'));
       var meta = item.model;
+      if (item.stepIndex && item.stepIndex > 1) meta += ' · ' + item.stepIndex + '차 수정';
       if (item.inputCount && item.inputCount > 1) meta += ' · 입력 ' + item.inputCount + '장';
       if (item.width && item.height) meta += ' · ' + item.width + '×' + item.height;
       head.appendChild(el('span', 'recent-meta', meta));
@@ -1834,6 +1841,930 @@
     }, function () {
       note.textContent = fallbackText;
       note.hidden = false;
+    });
+  }
+
+  // ═════════════════════════════════════════════ 이미지 만들기 — 모델 · 비용
+  function currentImageGenModel() {
+    for (var i = 0; i < IMAGE_MODELS.length; i += 1) {
+      if (IMAGE_MODELS[i].id === state.imageModel) return IMAGE_MODELS[i];
+    }
+    return IMAGE_MODELS[0];
+  }
+
+  function imageModelPrice(id) {
+    for (var i = 0; i < IMAGE_MODELS.length; i += 1) {
+      if (IMAGE_MODELS[i].id === id) return IMAGE_MODELS[i];
+    }
+    return IMAGE_MODELS[0];
+  }
+
+  function syncImagePills() {
+    var pills = document.querySelectorAll('#image-aspect-pills .pill');
+    Array.prototype.forEach.call(pills, function (p) {
+      var on = p.getAttribute('data-image-aspect') === state.imageAspect;
+      p.classList.toggle('is-active', on);
+      p.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function renderImageModelList() {
+    var host = $('image-model-list');
+    if (!host) return;
+    host.textContent = '';
+    IMAGE_MODELS.forEach(function (m) {
+      var active = m.id === state.imageModel;
+      var btn = el('button', 'model-option' + (active ? ' is-active' : ''));
+      btn.type = 'button';
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      btn.setAttribute('data-image-model', m.id);
+      var top = el('span', 'model-top');
+      top.appendChild(el('strong', 'model-name', m.name));
+      top.appendChild(el('span', 'model-tag', m.tag));
+      btn.appendChild(top);
+      btn.appendChild(el('span', 'model-id', m.id));
+      btn.appendChild(el('span', 'model-desc', m.desc));
+      btn.addEventListener('click', function () {
+        state.imageModel = m.id;
+        renderImageModelList();
+        updateImageCost();
+        updateImageFollowupCost();
+      });
+      host.appendChild(btn);
+    });
+  }
+
+  function updateImageCost() {
+    var host = $('image-cost-value');
+    if (!host) return;
+    var m = currentImageGenModel();
+    host.textContent = '약 ' + money(m.genPrice);
+    $('image-cost-detail').textContent = m.id + ' · 화면비 ' + state.imageAspect + ' · 출력 1장 × ' + money(m.genPrice) + ' = ' + money(m.genPrice);
+    var btn = $('image-btn');
+    if (btn && !state.imageSubmitting) btn.textContent = '✨ 이미지 생성 · 약 ' + money(m.genPrice);
+  }
+
+  function updateImagePromptCount() {
+    var field = $('image-prompt');
+    var cnt = $('image-prompt-count');
+    if (field && cnt) cnt.textContent = String(field.value || '').length + ' / 2000';
+  }
+
+  function updateImageFollowupCount() {
+    var field = $('image-followup-prompt');
+    var cnt = $('image-followup-count');
+    if (field && cnt) cnt.textContent = String(field.value || '').length + ' / 2000';
+  }
+
+  // 1장 편집 예상 단가: 입력 1장 + 출력 1장
+  function imageFollowupEstimate() {
+    var m = imageModelPrice(state.imageModel);
+    return Math.round((m.inputPrice + m.outputPrice) * 10000) / 10000;
+  }
+
+  function updateImageFollowupCost() {
+    var btn = $('image-followup-btn');
+    if (!btn) return;
+    if (state.imageFollowupSubmitting) {
+      btn.disabled = true;
+      btn.textContent = '수정하는 중…';
+      return;
+    }
+    btn.disabled = false;
+    var m = imageModelPrice(state.imageModel);
+    btn.textContent = '🔁 바로 수정 적용 · 약 ' + money3(imageFollowupEstimate());
+    var sub = $('image-followup-sub');
+    if (sub) {
+      sub.textContent = '지금 보고 있는 이미지를 1번 · 원본으로 놓고 글로 이어서 고쳐요 · ' + m.id +
+        ' (입력 ' + money3(m.inputPrice) + ' + 출력 ' + money3(m.outputPrice) + ')';
+    }
+  }
+
+  // ═════════════════════════════════ 이미지 만들기 — 최근 기록 · 체인(세션)
+  function loadImageRecent() {
+    try {
+      var raw = localStorage.getItem(IMAGE_RECENT_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (it) {
+        return it && typeof it === 'object' && it.id && it.chainId && typeof it.prompt === 'string';
+      });
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function saveImageRecent() {
+    try { localStorage.setItem(IMAGE_RECENT_KEY, JSON.stringify(state.imageRecent)); } catch (err) { /* noop */ }
+  }
+
+  function findImageRecord(chainId) {
+    for (var i = 0; i < state.imageRecent.length; i += 1) {
+      if (state.imageRecent[i].chainId === chainId) return state.imageRecent[i];
+    }
+    return null;
+  }
+
+  function revokeImageChain(chainId) {
+    var chain = state.imageChains[chainId];
+    if (!chain) return;
+    (chain.steps || []).forEach(function (s) {
+      if (s && s.blobUrl) {
+        try { URL.revokeObjectURL(s.blobUrl); } catch (err) { /* noop */ }
+      }
+    });
+    delete state.imageChains[chainId];
+  }
+
+  function currentImageChain() {
+    if (!state.imageActiveChainId) return null;
+    return state.imageChains[state.imageActiveChainId] || null;
+  }
+
+  function extFromMime(mime) {
+    return mime === 'image/png' ? '.png' : (mime === 'image/webp' ? '.webp' : '.jpg');
+  }
+
+  function showImageFailure(text) {
+    if (state.imagePending) {
+      state.imagePending.error = text;
+      renderImageResult();
+    } else {
+      var errEl = $('image-error');
+      if (errEl) { errEl.textContent = text; errEl.hidden = false; }
+    }
+  }
+
+  // ═════════════════════════════════════════════ 이미지 만들기 — 결과 그리기
+  function renderImageSteps(chain) {
+    var wrap = $('image-steps-wrap');
+    var host = $('image-steps');
+    if (!wrap || !host) return;
+    host.textContent = '';
+    wrap.hidden = false;
+    (chain.steps || []).forEach(function (s, idx) {
+      var active = idx === chain.activeIndex;
+      var label = idx === 0 ? '원본' : idx + '차';
+      var btn = el('button', 'step-item' + (active ? ' is-active' : ''));
+      btn.type = 'button';
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.title = label + ' · ' + truncate(s.prompt || '', 80);
+      var img = el('img', 'step-thumb');
+      img.src = s.imageUrl;
+      img.alt = label + ' 이미지';
+      btn.appendChild(img);
+      btn.appendChild(el('span', 'step-name', label));
+      btn.addEventListener('click', function () {
+        if (state.imageFollowupSubmitting || idx === chain.activeIndex) return;
+        chain.activeIndex = idx;
+        var errEl = $('image-followup-error'); if (errEl) errEl.hidden = true;
+        var note = $('image-to-video-note'); if (note) note.hidden = true;
+        renderImageResult();
+      });
+      host.appendChild(btn);
+    });
+  }
+
+  function renderImageResult() {
+    var card = $('image-result-card');
+    if (!card) return;
+    var pending = state.imagePending;
+    var chain = currentImageChain();
+    var record = state.imageActiveChainId ? findImageRecord(state.imageActiveChainId) : null;
+    if (!pending && !chain && !record) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+
+    var badge = $('image-result-badge');
+    var title = $('image-result-title');
+    var promptView = $('image-result-prompt');
+    var pendingView = $('image-result-pending');
+    var doneView = $('image-result-done');
+    var errBox = $('image-result-error');
+
+    errBox.hidden = true;
+
+    if (pending) {
+      promptView.textContent = '“' + truncate(pending.prompt, 160) + '” · ' + pending.model + ' · ' + pending.aspectRatio;
+      if (pending.error) {
+        badge.className = 'status-badge is-failed';
+        badge.textContent = '실패';
+        title.textContent = '⚠️ 이미지 생성 실패';
+        pendingView.hidden = true;
+        doneView.hidden = true;
+        errBox.textContent = pending.error;
+        errBox.hidden = false;
+      } else {
+        badge.className = 'status-badge is-pending';
+        badge.textContent = '만드는 중';
+        title.textContent = '⏳ 이미지 만드는 중';
+        pendingView.hidden = false;
+        doneView.hidden = true;
+      }
+      return;
+    }
+
+    pendingView.hidden = true;
+
+    if (!chain) {
+      badge.className = 'status-badge is-meta';
+      badge.textContent = '이미지 미보관';
+      title.textContent = '🗂 최근 이미지 생성';
+      promptView.textContent = record ? ('“' + truncate(record.prompt, 160) + '” · ' + record.model + ' · ' + record.aspectRatio) : '';
+      doneView.hidden = true;
+      errBox.textContent = '생성 이미지는 용량을 아끼려고 저장하지 않아요. 새로 고치거나 탭을 새로 열면 이미지는 사라지고 명령 기록만 남아요.';
+      errBox.hidden = false;
+      return;
+    }
+
+    var step = chain.steps[chain.activeIndex] || chain.steps[0];
+    var edited = chain.activeIndex > 0;
+    badge.className = 'status-badge is-done';
+    badge.textContent = edited ? '수정 완료' : '완료';
+    title.textContent = edited ? '✅ 이미지 수정 완료' : '✅ 이미지 완성';
+    promptView.textContent = '“' + truncate(step.prompt || '', 160) + '” · ' + step.model +
+      (chain.steps.length > 1 ? ' · ' + chain.steps.length + '단계' : '') +
+      (record ? ' · ' + record.aspectRatio : '');
+    doneView.hidden = false;
+
+    var img = $('image-result-img');
+    if (img.getAttribute('src') !== step.imageUrl) img.setAttribute('src', step.imageUrl);
+
+    var linkUrl = step.imageUrl;
+    var linkExt = step.ext || '.jpg';
+    if (/^data:image\//i.test(step.imageUrl)) {
+      if (!step.blobUrl) {
+        var file = dataUrlToFile(step.imageUrl, 'grok-image' + linkExt);
+        if (file) {
+          try { step.blobUrl = URL.createObjectURL(file); } catch (err) { step.blobUrl = null; }
+        }
+      }
+      if (step.blobUrl) linkUrl = step.blobUrl;
+    }
+    var open = $('image-result-open');
+    var dl = $('image-result-download');
+    if (linkUrl && linkUrl !== '#') {
+      open.href = linkUrl;
+      dl.href = linkUrl;
+      dl.setAttribute('download', 'grok-image-' + (step.id || 'img') + linkExt);
+    }
+
+    renderImageSteps(chain);
+
+    var metaParts = [step.model];
+    if (record) metaParts.push(record.aspectRatio);
+    if (step.width && step.height) metaParts.push(step.width + '×' + step.height);
+    if (step.costUsd !== null && step.costUsd !== undefined) metaParts.push('실제 과금 ' + money3(step.costUsd));
+    metaParts.push(fmtDateTime(step.createdAt) + (edited ? ' 수정' : ' 생성'));
+    $('image-result-meta').textContent = metaParts.join(' · ');
+
+    var revised = $('image-revised');
+    if (step.revisedPrompt) {
+      revised.textContent = 'xAI 보정 프롬프트: ' + truncate(step.revisedPrompt, 300);
+      revised.hidden = false;
+    } else {
+      revised.hidden = true;
+    }
+
+    updateImageFollowupCost();
+  }
+
+  function renderImageRecent() {
+    var host = $('image-recent-list');
+    if (!host) return;
+    host.textContent = '';
+    $('image-recent-count').textContent = state.imageRecent.length + '개';
+    $('image-recent-empty').hidden = state.imageRecent.length > 0;
+
+    state.imageRecent.forEach(function (record) {
+      var chain = state.imageChains[record.chainId] || null;
+      var hasImg = !!chain;
+      var isActive = !state.imagePending && record.chainId === state.imageActiveChainId;
+      var card = el('div', 'recent-item' + (isActive ? ' is-active' : ''));
+      card.setAttribute('data-image-item', record.id);
+
+      var main = el('button', 'recent-main');
+      main.type = 'button';
+      main.setAttribute('aria-label', '이 이미지 보기');
+      main.addEventListener('click', function () {
+        state.imagePending = null;
+        state.imageActiveChainId = record.chainId;
+        var errEl = $('image-error'); if (errEl) errEl.hidden = true;
+        renderImageRecent();
+        renderImageResult();
+        var cardEl = $('image-result-card');
+        if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      var head = el('span', 'recent-head');
+      var badgeText = hasImg ? (record.stepCount > 1 ? '수정 ' + record.stepCount + '단계' : '완료') : '이미지 미보관';
+      head.appendChild(el('span', 'status-badge ' + (hasImg ? 'is-done' : 'is-meta'), badgeText));
+      var meta = record.model + ' · ' + record.aspectRatio;
+      if (record.width && record.height) meta += ' · ' + record.width + '×' + record.height;
+      head.appendChild(el('span', 'recent-meta', meta));
+      main.appendChild(head);
+      main.appendChild(el('span', 'recent-prompt', '✨ ' + record.prompt));
+
+      var totalCost = null;
+      if (chain) {
+        var any = false;
+        var sum = 0;
+        chain.steps.forEach(function (s) {
+          if (typeof s.costUsd === 'number') { sum += s.costUsd; any = true; }
+        });
+        if (any) totalCost = sum;
+      } else if (typeof record.costUsd === 'number') {
+        totalCost = record.costUsd;
+      }
+      var footText = fmtDateTime(record.createdAt);
+      if (totalCost !== null) {
+        footText += ' · 실제 ' + money3(totalCost) + (hasImg && chain.steps.length > 1 ? ' (합계)' : '');
+      }
+      main.appendChild(el('span', 'recent-foot', footText));
+      card.appendChild(main);
+
+      var tools = el('div', 'recent-tools');
+      var del = el('button', 'tool-btn is-del', '×');
+      del.type = 'button';
+      del.title = '목록에서 삭제';
+      del.setAttribute('aria-label', '이 기록 삭제');
+      del.addEventListener('click', function () { removeImageRecord(record.id); });
+      tools.appendChild(del);
+      card.appendChild(tools);
+      host.appendChild(card);
+    });
+  }
+
+  function removeImageRecord(id) {
+    var idx = -1;
+    for (var i = 0; i < state.imageRecent.length; i += 1) {
+      if (state.imageRecent[i].id === id) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var rec = state.imageRecent[idx];
+    state.imageRecent.splice(idx, 1);
+    var stillUsed = state.imageRecent.some(function (it) { return it.chainId === rec.chainId; });
+    if (!stillUsed) revokeImageChain(rec.chainId);
+    if (state.imageActiveChainId === rec.chainId) {
+      state.imagePending = null;
+      state.imageActiveChainId = state.imageRecent.length ? state.imageRecent[0].chainId : null;
+    }
+    saveImageRecent();
+    renderImageRecent();
+    renderImageResult();
+    showToast('기록을 삭제했어요.');
+  }
+
+  // ═════════════════════════════════════════════ 이미지 만들기 — 생성 제출
+  function submitImageGenerate(e) {
+    e.preventDefault();
+    if (state.imageSubmitting) return;
+    var promptEl = $('image-prompt');
+    var prompt = String(promptEl.value || '').trim();
+    var errEl = $('image-error');
+    errEl.hidden = true;
+
+    if (!prompt) {
+      errEl.textContent = '만들고 싶은 장면을 글로 적어 주세요.';
+      errEl.hidden = false;
+      promptEl.focus();
+      return;
+    }
+    if (!relayBaseUrl() || !state.session) {
+      errEl.textContent = '로그인 정보나 서버 주소가 없어요. 다시 로그인해 주세요.';
+      errEl.hidden = false;
+      return;
+    }
+
+    var model = state.imageModel;
+    var aspect = state.imageAspect;
+    state.imageSubmitting = true;
+    var btn = $('image-btn');
+    btn.disabled = true;
+    btn.textContent = '이미지 만드는 중…';
+    state.imagePending = { prompt: prompt, model: model, aspectRatio: aspect, error: null };
+    state.imageActiveChainId = null;
+    renderImageResult();
+    renderImageRecent();
+    $('image-result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    api('POST', '/api/grok-image/generate', { prompt: prompt, model: model, aspect_ratio: aspect }).then(function (res) {
+      state.imageSubmitting = false;
+      btn.disabled = false;
+      updateImageCost();
+      var mimeType = 'image/jpeg';
+      var imageUrl = null;
+      if (res && typeof res.b64_json === 'string' && res.b64_json) {
+        mimeType = (res.mime_type && /^image\//i.test(res.mime_type)) ? res.mime_type : 'image/jpeg';
+        imageUrl = 'data:' + mimeType + ';base64,' + res.b64_json;
+      }
+      if (!imageUrl) {
+        showImageFailure('서버 응답에 생성된 이미지가 없어요.');
+        return;
+      }
+      var now = new Date().toISOString();
+      var chainId = genId('gi');
+      var reportedModel = res.model || model;
+      var reportedAspect = res.aspect_ratio || aspect;
+      var costUsd = (typeof res.cost_usd === 'number') ? res.cost_usd : null;
+      var revisedPrompt = res.revised_prompt || null;
+      var record = {
+        id: genId('gimg'),
+        chainId: chainId,
+        prompt: prompt,
+        model: reportedModel,
+        aspectRatio: reportedAspect,
+        costUsd: costUsd,
+        revisedPrompt: revisedPrompt,
+        width: null,
+        height: null,
+        createdAt: now,
+        stepCount: 1
+      };
+      var chain = {
+        id: chainId,
+        steps: [{
+          id: genId('gs'),
+          prompt: prompt,
+          model: reportedModel,
+          costUsd: costUsd,
+          revisedPrompt: revisedPrompt,
+          createdAt: now,
+          imageUrl: imageUrl,
+          mimeType: mimeType,
+          ext: extFromMime(mimeType),
+          blobUrl: null,
+          width: null,
+          height: null
+        }],
+        activeIndex: 0
+      };
+      state.imageChains[chainId] = chain;
+      state.imageActiveChainId = chainId;
+      state.imagePending = null;
+      state.imageRecent.unshift(record);
+      if (state.imageRecent.length > IMAGE_RECENT_MAX) {
+        var dropped = state.imageRecent.splice(IMAGE_RECENT_MAX);
+        dropped.forEach(function (d) { revokeImageChain(d.chainId); });
+      }
+      saveImageRecent();
+      promptEl.value = '';
+      updateImagePromptCount();
+      var fbErr = $('image-followup-error'); if (fbErr) fbErr.hidden = true;
+      renderImageRecent();
+      renderImageResult();
+      $('image-result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      showToast('이미지가 완성됐어요. 아래에서 이어서 계속 수정하거나 영상으로 만들 수 있어요.', 4200);
+      probeImageSize(imageUrl, function (w, h) {
+        if (!w || !h) return;
+        var cur = state.imageChains[chainId];
+        if (!cur) return;
+        var s0 = cur.steps[0];
+        if (s0) { s0.width = w; s0.height = h; }
+        var rec = findImageRecord(chainId);
+        if (rec) { rec.width = w; rec.height = h; saveImageRecent(); }
+        if (state.imageActiveChainId === chainId) renderImageResult();
+        renderImageRecent();
+      });
+    }, function (err) {
+      state.imageSubmitting = false;
+      btn.disabled = false;
+      updateImageCost();
+      if (err && err.status === 401) { handleUnauthorized(); return; }
+      var text = (err && err.detail) ? err.detail : ((err && err.message) || '요청을 보내지 못했어요.');
+      if (err && err.status === 403) text = '이 계정으로는 사용할 수 없어요.';
+      showImageFailure(text);
+    });
+  }
+
+  function imageUrlToDataUrl(url, cb) {
+    var s = String(url || '');
+    if (/^data:image\//i.test(s)) { cb(null, s); return; }
+    if (!safeUrl(s)) { cb('이미지 주소가 올바르지 않아요.'); return; }
+    fetch(s, { mode: 'cors', cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('http ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      var reader = new FileReader();
+      reader.onload = function () { cb(null, String(reader.result || '')); };
+      reader.onerror = function () { cb('이미지를 읽지 못했어요.'); };
+      reader.readAsDataURL(blob);
+    }, function () {
+      cb('이 이미지는 다른 출처의 임시 주소라 브라우저에서 읽지 못해요. 이미지를 저장한 뒤 사진 수정 탭에서 올려 주세요.');
+    });
+  }
+
+  // ═════════════════════════════════════════ 이미지 만들기 — 계속 수정(연쇄)
+  function submitImageFollowup() {
+    if (state.imageFollowupSubmitting) return;
+    var chain = currentImageChain();
+    if (!chain) return;
+    var step = chain.steps[chain.activeIndex] || chain.steps[0];
+    var promptEl = $('image-followup-prompt');
+    var prompt = String(promptEl.value || '').trim();
+    var errEl = $('image-followup-error');
+    var progEl = $('image-followup-progress');
+    errEl.hidden = true;
+    if (progEl) progEl.hidden = true;
+
+    if (!prompt) {
+      errEl.textContent = '어떻게 수정할지 글로 적어 주세요.';
+      errEl.hidden = false;
+      promptEl.focus();
+      return;
+    }
+    if (!relayBaseUrl() || !state.session) {
+      errEl.textContent = '로그인 정보나 서버 주소가 없어요. 다시 로그인해 주세요.';
+      errEl.hidden = false;
+      return;
+    }
+
+    var model = state.imageModel;
+    var baseIndex = chain.activeIndex;
+    imageUrlToDataUrl(step.imageUrl, function (err, dataUrl) {
+      if (err) { errEl.textContent = err; errEl.hidden = false; return; }
+      state.imageFollowupSubmitting = true;
+      updateImageFollowupCost();
+      if (progEl) {
+        progEl.textContent = 'xAI가 ' + (baseIndex + 1) + '차 수정본을 만드는 중이에요… 보통 5~30초 걸려요.';
+        progEl.hidden = false;
+      }
+      api('POST', '/api/grok-image/edit', {
+        prompt: prompt,
+        model: model,
+        image_data_urls: [dataUrl]
+      }).then(function (res) {
+        state.imageFollowupSubmitting = false;
+        if (progEl) progEl.hidden = true;
+        var mimeType = 'image/jpeg';
+        var after = null;
+        if (res && typeof res.b64_json === 'string' && res.b64_json) {
+          mimeType = (res.mime_type && /^image\//i.test(res.mime_type)) ? res.mime_type : 'image/jpeg';
+          after = 'data:' + mimeType + ';base64,' + res.b64_json;
+        }
+        if (!after) {
+          updateImageFollowupCost();
+          errEl.textContent = '서버 응답에 수정된 이미지가 없어요.';
+          errEl.hidden = false;
+          return;
+        }
+        var now = new Date().toISOString();
+        var nextIndex = baseIndex + 1;
+        var nextStep = {
+          id: genId('gs'),
+          prompt: prompt,
+          model: res.model || model,
+          costUsd: (typeof res.cost_usd === 'number') ? res.cost_usd : null,
+          revisedPrompt: res.revised_prompt || null,
+          createdAt: now,
+          imageUrl: after,
+          mimeType: mimeType,
+          ext: extFromMime(mimeType),
+          blobUrl: null,
+          width: null,
+          height: null
+        };
+        // 되돌아간 단계에서 다시 고치면 그 뒤 단계는 새 결과로 바뀐다(가지 정리)
+        var removed = chain.steps.slice(nextIndex);
+        removed.forEach(function (s) {
+          if (s && s.blobUrl) { try { URL.revokeObjectURL(s.blobUrl); } catch (e) { /* noop */ } }
+        });
+        chain.steps = chain.steps.slice(0, nextIndex);
+        chain.steps.push(nextStep);
+        chain.activeIndex = nextIndex;
+        var rec = findImageRecord(chain.id);
+        if (rec) { rec.stepCount = chain.steps.length; saveImageRecent(); }
+        promptEl.value = '';
+        updateImageFollowupCount();
+        renderImageResult();
+        renderImageRecent();
+        showToast('수정본을 ' + nextIndex + '차로 이어 붙였어요. 마음에 들 때까지 계속 고칠 수 있어요.', 4200);
+        probeImageSize(after, function (w, h) {
+          if (!w || !h) return;
+          nextStep.width = w;
+          nextStep.height = h;
+          if (state.imageActiveChainId === chain.id) renderImageResult();
+        });
+      }, function (err2) {
+        state.imageFollowupSubmitting = false;
+        if (progEl) progEl.hidden = true;
+        updateImageFollowupCost();
+        if (err2 && err2.status === 401) { handleUnauthorized(); return; }
+        var text = (err2 && err2.detail) ? err2.detail : ((err2 && err2.message) || '요청을 보내지 못했어요.');
+        if (err2 && err2.status === 403) text = '이 계정으로는 사용할 수 없어요.';
+        errEl.textContent = text;
+        errEl.hidden = false;
+      });
+    });
+  }
+
+  // ═════════════════════════════════════ 이미지 만들기 → 사진 수정 · 영상
+  function imageUrlToFile(url, name, cb) {
+    var s = String(url || '');
+    if (/^data:image\//i.test(s)) {
+      var f = dataUrlToFile(s, name);
+      if (!f) { cb('이미지를 옮기지 못했어요.'); return; }
+      cb(null, f);
+      return;
+    }
+    if (!safeUrl(s)) { cb('옮길 이미지 주소가 없어요.'); return; }
+    fetch(s, { mode: 'cors', cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('http ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      var file;
+      try { file = new File([blob], name, { type: blob.type || 'image/jpeg' }); }
+      catch (err) { file = blob; try { file.name = name; } catch (e2) { /* noop */ } }
+      cb(null, file);
+    }, function () {
+      cb('이 이미지는 다른 출처의 임시 주소라 브라우저에서 직접 옮길 수 없어요. 이미지를 길게 눌러 저장한 뒤 직접 첨부해 주세요.');
+    });
+  }
+
+  function sendImageToEdit() {
+    var chain = currentImageChain();
+    if (!chain) return;
+    var step = chain.steps[chain.activeIndex] || chain.steps[0];
+    imageUrlToFile(step.imageUrl, 'grok-image' + (step.ext || '.jpg'), function (err, file) {
+      if (err) { showToast(err, 4600); return; }
+      processPhotoFile(file, { maxSide: EDIT_PHOTO_MAX_LONG_SIDE, quality: EDIT_PHOTO_JPEG_QUALITY }, function (perr, photo) {
+        if (perr) { showToast('사진을 옮기지 못했어요: ' + perr, 4600); return; }
+        state.editPhotos = [photo];
+        state.editPending = null;
+        clearEditPhotoError();
+        renderEditPhotos();
+        updateEditCost();
+        setMode('edit');
+        var promptEl = $('edit-prompt');
+        if (promptEl) { try { promptEl.focus(); } catch (e) { /* noop */ } }
+        var panel = $('edit-panel');
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast('이 사진을 🖼️ 사진 수정 탭에 1번 · 원본으로 옮겼어요. 참고 사진을 더하거나 고칠 내용을 적어 주세요.', 4600);
+      });
+    });
+  }
+
+  function sendImageToVideo() {
+    var chain = currentImageChain();
+    if (!chain) return;
+    var step = chain.steps[chain.activeIndex] || chain.steps[0];
+    var note = $('image-to-video-note');
+    note.hidden = true;
+    imageUrlToFile(step.imageUrl, 'grok-image' + (step.ext || '.jpg'), function (err, file) {
+      if (err) { note.textContent = err; note.hidden = false; return; }
+      readPhotoFile(file);
+      setMode('video');
+      var card = $('studio-card');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast('이 사진을 🎬 영상 만들기 탭에 첨부했어요. 어떻게 움직일지 적어 보세요.', 4200);
+    });
+  }
+
+  // ═══════════════════════════════════ 사진 수정 — 단계 스트립 · 계속 수정
+  function editChainItems(chainId) {
+    if (!chainId) return [];
+    return state.editRecent.filter(function (it) { return it.chainId === chainId; })
+      .sort(function (a, b) { return (a.stepIndex || 1) - (b.stepIndex || 1); });
+  }
+
+  function updateEditFollowupCount() {
+    var field = $('edit-followup-prompt');
+    var cnt = $('edit-followup-count');
+    if (field && cnt) cnt.textContent = String(field.value || '').length + ' / 2000';
+  }
+
+  function editFollowupEstimate() {
+    var m = currentEditModel();
+    return Math.round((m.inputPrice + m.outputPrice) * 10000) / 10000;
+  }
+
+  function updateEditFollowupCost() {
+    var btn = $('edit-followup-btn');
+    if (!btn) return;
+    if (state.editSubmitting) {
+      btn.disabled = true;
+      btn.textContent = '수정하는 중…';
+      return;
+    }
+    btn.disabled = false;
+    var m = currentEditModel();
+    btn.textContent = '🔁 바로 수정 적용 · 약 ' + money3(editFollowupEstimate());
+    var sub = $('edit-followup-sub');
+    if (sub) {
+      sub.textContent = '지금 결과 이미지를 1번 · 원본으로 놓고 글로 이어서 고쳐요 · ' + m.id +
+        ' (입력 ' + money3(m.inputPrice) + ' + 출력 ' + money3(m.outputPrice) + ')';
+    }
+  }
+
+  function renderEditSteps(item) {
+    var wrap = $('edit-steps-wrap');
+    var host = $('edit-steps');
+    if (!wrap || !host) return;
+    host.textContent = '';
+    var chain = item.chainId ? editChainItems(item.chainId) : [item];
+    if (!chain.length) chain = [item];
+
+    var firstResult = state.editResults[chain[0].id];
+    if (firstResult && firstResult.beforeUrl) {
+      var orig = el('div', 'step-item is-static');
+      orig.title = '처음 올린 원본 사진';
+      var oimg = el('img', 'step-thumb');
+      oimg.src = firstResult.beforeUrl;
+      oimg.alt = '원본 사진';
+      orig.appendChild(oimg);
+      orig.appendChild(el('span', 'step-name', '원본'));
+      host.appendChild(orig);
+    }
+
+    chain.forEach(function (ci, idx) {
+      var r = state.editResults[ci.id];
+      if (!r) return;
+      var active = ci.id === item.id;
+      var stepNo = ci.stepIndex || (idx + 1);
+      var btn = el('button', 'step-item' + (active ? ' is-active' : ''));
+      btn.type = 'button';
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.title = stepNo + '차 수정 · ' + truncate(ci.prompt || '', 80);
+      var img = el('img', 'step-thumb');
+      img.src = r.afterUrl;
+      img.alt = stepNo + '차 수정 결과';
+      btn.appendChild(img);
+      btn.appendChild(el('span', 'step-name', stepNo + '차'));
+      if (!active) {
+        btn.addEventListener('click', function () {
+          state.editPending = null;
+          state.editActiveId = ci.id;
+          var errEl = $('edit-followup-error'); if (errEl) errEl.hidden = true;
+          renderEditRecent();
+          renderEditResult();
+          var card = $('edit-result-card');
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      }
+      host.appendChild(btn);
+    });
+
+    wrap.hidden = host.children.length === 0;
+  }
+
+  // 사진 수정 결과를 처음 공통 성공 처리 (첫 수정·계속 수정 모두 여기로)
+  function completeEditSuccess(opts) {
+    var prompt = opts.prompt;
+    var model = opts.model;
+    var inputUrls = opts.inputUrls || [];
+    var res = opts.res;
+    var parentItem = opts.parentItem || null;
+    var mimeType = 'image/jpeg';
+    var after = null;
+    if (res && typeof res.b64_json === 'string' && res.b64_json) {
+      mimeType = (res.mime_type && /^image\//i.test(res.mime_type)) ? res.mime_type : 'image/jpeg';
+      after = 'data:' + mimeType + ';base64,' + res.b64_json;
+    } else if (res && safeUrl(res.image_url)) {
+      after = safeUrl(res.image_url);
+    }
+    if (!after) {
+      showEditFailure('서버 응답에 편집된 이미지가 없어요.');
+      return false;
+    }
+    var now = new Date().toISOString();
+    var stepIndex = parentItem ? (parentItem.stepIndex + 1) : 1;
+    var chainId = parentItem ? (parentItem.chainId || ('gc_' + parentItem.id)) : genId('gc');
+    var item = {
+      id: genId('ge'),
+      prompt: prompt,
+      model: res.model || model,
+      inputCount: inputUrls.length,
+      revisedPrompt: res.revised_prompt || null,
+      costUsd: (typeof res.cost_usd === 'number') ? res.cost_usd : null,
+      width: null,
+      height: null,
+      createdAt: now,
+      chainId: chainId,
+      stepIndex: stepIndex,
+      parentId: parentItem ? parentItem.id : null
+    };
+    state.editResults[item.id] = {
+      beforeUrl: inputUrls.length ? inputUrls[0] : null,
+      afterUrl: after,
+      mimeType: mimeType,
+      ext: mimeType === 'image/png' ? '.png' : (mimeType === 'image/webp' ? '.webp' : '.jpg'),
+      blobUrl: null
+    };
+    state.editPending = null;
+    state.editActiveId = item.id;
+    // 같은 체인에서 되돌아간 단계에서 다시 고쳤으면 그 뒤 단계들은 새 결과로 바뀐다(가지 정리)
+    if (parentItem) {
+      for (var i = state.editRecent.length - 1; i >= 0; i -= 1) {
+        var it = state.editRecent[i];
+        if (it.chainId === chainId && (it.stepIndex || 1) >= stepIndex) {
+          state.editRecent.splice(i, 1);
+          revokeEditResult(it.id);
+        }
+      }
+    }
+    state.editRecent.unshift(item);
+    if (state.editRecent.length > EDIT_RECENT_MAX) {
+      var dropped = state.editRecent.splice(EDIT_RECENT_MAX);
+      dropped.forEach(function (d) { revokeEditResult(d.id); });
+    }
+    saveEditRecent();
+    if (opts.clearField) opts.clearField.value = '';
+    if (opts.countFn) opts.countFn();
+    updateEditPromptCount();
+    updateEditCost();
+    renderEditRecent();
+    renderEditResult();
+    var card = $('edit-result-card');
+    if (card && opts.scroll !== false) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showToast(parentItem
+      ? '수정본을 ' + stepIndex + '차로 이어 붙였어요. 마음에 들 때까지 계속 고칠 수 있어요.'
+      : '사진 수정이 끝났어요. 아래 🔁 이 결과 계속 수정으로 같은 사진을 이어서 더 고칠 수 있어요.', 4200);
+    probeImageSize(after, function (w, h) {
+      if (!w || !h) return;
+      var cur = currentEditItem();
+      if (!cur || cur.id !== item.id) return;
+      cur.width = w;
+      cur.height = h;
+      saveEditRecent();
+      renderEditRecent();
+      renderEditResult();
+    });
+    return true;
+  }
+
+  function submitEditFollowup() {
+    if (state.editSubmitting) return;
+    var item = state.editActiveId ? currentEditItem() : null;
+    var result = item ? state.editResults[item.id] : null;
+    var promptEl = $('edit-followup-prompt');
+    var prompt = String(promptEl.value || '').trim();
+    var errEl = $('edit-followup-error');
+    errEl.hidden = true;
+    if (!item || !result) return;
+
+    if (!prompt) {
+      errEl.textContent = '어떻게 수정할지 글로 적어 주세요.';
+      errEl.hidden = false;
+      promptEl.focus();
+      return;
+    }
+    if (!relayBaseUrl() || !state.session) {
+      errEl.textContent = '로그인 정보나 서버 주소가 없어요. 다시 로그인해 주세요.';
+      errEl.hidden = false;
+      return;
+    }
+
+    var parentItem = { id: item.id, chainId: item.chainId, stepIndex: item.stepIndex || 1 };
+    var model = state.editModel;
+    var beforeUrl = result.afterUrl;
+
+    imageUrlToDataUrl(beforeUrl, function (err, dataUrl) {
+      if (err) { errEl.textContent = err; errEl.hidden = false; return; }
+
+      state.editSubmitting = true;
+      var mainBtn = $('edit-btn');
+      if (mainBtn) mainBtn.disabled = true;
+      updateEditFollowupCost();
+
+      api('POST', '/api/grok-image/edit', {
+        prompt: prompt,
+        model: model,
+        image_data_urls: [dataUrl]
+      }).then(function (res) {
+        state.editSubmitting = false;
+        if (mainBtn) mainBtn.disabled = false;
+        var ok = completeEditSuccess({
+          prompt: prompt,
+          model: model,
+          inputUrls: [dataUrl],
+          res: res,
+          parentItem: parentItem,
+          clearField: promptEl,
+          countFn: updateEditFollowupCount,
+          scroll: true
+        });
+        if (!ok) {
+          updateEditCost();
+          updateEditFollowupCost();
+          errEl.textContent = '서버 응답에 편집된 이미지가 없어요.';
+          errEl.hidden = false;
+        }
+      }, function (err2) {
+        state.editSubmitting = false;
+        if (mainBtn) mainBtn.disabled = false;
+        updateEditCost();
+        updateEditFollowupCost();
+        if (err2 && err2.status === 401) { handleUnauthorized(); return; }
+        var text = (err2 && err2.detail) ? err2.detail : ((err2 && err2.message) || '요청을 보내지 못했어요.');
+        if (err2 && err2.status === 403) text = '이 계정으로는 사용할 수 없어요.';
+        errEl.textContent = text;
+        errEl.hidden = false;
+      });
     });
   }
 
@@ -2006,27 +2937,23 @@
   function readSavedMode() {
     try {
       var v = sessionStorage.getItem(MODE_KEY);
-      return v === 'edit' ? 'edit' : 'video';
-    } catch (err) { return 'video'; }
+      if (v === 'edit' || v === 'video' || v === 'image') return v;
+      return 'image';   // 첫 화면은 ✨ 이미지 만들기
+    } catch (err) { return 'image'; }
   }
 
   function setMode(mode) {
-    var next = mode === 'edit' ? 'edit' : 'video';
+    var next = (mode === 'edit' || mode === 'video') ? mode : 'image';
     state.mode = next;
-    var videoPanel = $('video-panel');
-    var editPanel = $('edit-panel');
-    if (videoPanel) videoPanel.hidden = next !== 'video';
-    if (editPanel) editPanel.hidden = next !== 'edit';
-    var tabVideo = $('tab-video');
-    var tabEdit = $('tab-edit');
-    if (tabVideo) {
-      tabVideo.classList.toggle('is-active', next === 'video');
-      tabVideo.setAttribute('aria-selected', next === 'video' ? 'true' : 'false');
-    }
-    if (tabEdit) {
-      tabEdit.classList.toggle('is-active', next === 'edit');
-      tabEdit.setAttribute('aria-selected', next === 'edit' ? 'true' : 'false');
-    }
+    var panels = { image: $('image-panel'), edit: $('edit-panel'), video: $('video-panel') };
+    var tabs = { image: $('tab-image'), edit: $('tab-edit'), video: $('tab-video') };
+    Object.keys(panels).forEach(function (key) {
+      if (panels[key]) panels[key].hidden = key !== next;
+      if (tabs[key]) {
+        tabs[key].classList.toggle('is-active', key === next);
+        tabs[key].setAttribute('aria-selected', key === next ? 'true' : 'false');
+      }
+    });
     try { sessionStorage.setItem(MODE_KEY, next); } catch (err) { /* noop */ }
   }
 
@@ -2046,10 +2973,20 @@
     renderRecent();
     renderStatusCard();
     resumePendingPolls();
+    state.imageRecent = loadImageRecent();
+    renderImageModelList();
+    syncImagePills();
+    updateImageCost();
+    updateImagePromptCount();
+    updateImageFollowupCount();
+    renderImageRecent();
+    renderImageResult();
     renderEditModelList();
     renderEditPhotos();
     updateEditCost();
     updateEditPromptCount();
+    updateEditFollowupCount();
+    updateEditFollowupCost();
     renderEditRecent();
     renderEditResult();
     setMode(readSavedMode());
@@ -2074,6 +3011,18 @@
     Object.keys(state.editResults).forEach(function (id) { revokeEditResult(id); });
     clearEditPhotos();
     if ($('edit-btn')) $('edit-btn').disabled = false;
+    if ($('edit-followup-btn')) $('edit-followup-btn').disabled = false;
+    state.imageSubmitting = false;
+    state.imagePending = null;
+    state.imageFollowupSubmitting = false;
+    Object.keys(state.imageChains).forEach(function (cid) { revokeImageChain(cid); });
+    state.imageChains = {};
+    state.imageActiveChainId = null;
+    if ($('image-btn')) $('image-btn').disabled = false;
+    renderImageRecent();
+    renderImageResult();
+    updateImageCost();
+    updateEditFollowupCost();
     renderEditRecent();
     renderEditResult();
     clearSessionStorage();
@@ -2208,7 +3157,9 @@
         e.preventDefault();
         showToast(state.mode === 'edit'
           ? '사진은 위의 “사진 올리기” 칸에 끌어다 놓아 주세요.'
-          : '사진은 위의 “사진 첨부” 칸에 끌어다 놓아 주세요.');
+          : (state.mode === 'image'
+            ? '사진은 🖼️ 사진 수정 탭의 “사진 올리기” 칸에 끌어다 놓아 주세요.'
+            : '사진은 위의 “사진 첨부” 칸에 끌어다 놓아 주세요.'));
       }
     });
 
@@ -2241,14 +3192,32 @@
       $('extend-prompt-count').textContent = String($('extend-prompt').value || '').length + ' / 2000';
     });
 
-    // 모드 전환 (영상 만들기 ↔ 사진 수정)
-    $('tab-video').addEventListener('click', function () { setMode('video'); });
+    // 모드 전환 (이미지 만들기 ↔ 사진 수정 ↔ 영상 만들기)
+    $('tab-image').addEventListener('click', function () { setMode('image'); });
     $('tab-edit').addEventListener('click', function () { setMode('edit'); });
+    $('tab-video').addEventListener('click', function () { setMode('video'); });
+
+    // 이미지 만들기
+    $('image-form').addEventListener('submit', submitImageGenerate);
+    $('image-prompt').addEventListener('input', updateImagePromptCount);
+    $('image-followup-prompt').addEventListener('input', updateImageFollowupCount);
+    $('image-followup-btn').addEventListener('click', submitImageFollowup);
+    $('image-to-edit').addEventListener('click', sendImageToEdit);
+    $('image-to-video').addEventListener('click', sendImageToVideo);
+    Array.prototype.forEach.call(document.querySelectorAll('#image-aspect-pills .pill'), function (p) {
+      p.addEventListener('click', function () {
+        state.imageAspect = p.getAttribute('data-image-aspect') || '1:1';
+        syncImagePills();
+        updateImageCost();
+      });
+    });
 
     // 사진 수정
     $('edit-form').addEventListener('submit', submitEdit);
     $('edit-prompt').addEventListener('input', updateEditPromptCount);
     $('edit-to-video').addEventListener('click', sendEditToVideo);
+    $('edit-followup-prompt').addEventListener('input', updateEditFollowupCount);
+    $('edit-followup-btn').addEventListener('click', submitEditFollowup);
 
     $('logout-btn').addEventListener('click', function () { doLogout('manual'); });
     $('theme-btn').addEventListener('click', cycleTheme);

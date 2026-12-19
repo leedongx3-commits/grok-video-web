@@ -6,19 +6,19 @@
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Grok 영상 스튜디오 — Google 로그인 뒤에만 열리는 Grok 영상 생성·사진 수정 웹앱">
-  <title>🎬 Grok 영상 스튜디오</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <meta name="description" content="Grok 스튜디오 — Google 로그인 뒤에만 열리는 Grok 이미지 생성·연속 수정·영상 생성 웹앱">
+  <title>✨ Grok 스튜디오</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <!-- ───────────────────────────── 로그인 게이트 ───────────────────────────── -->
   <section id="gate" class="gate" hidden>
     <div class="gate-card">
       <div class="gate-brand">
-        <div class="gate-logo" aria-hidden="true">🎬</div>
-        <h1>Grok 영상 스튜디오</h1>
-        <p>영상을 만들고, 사진은 글로 명령해 고칩니다</p>
+        <div class="gate-logo" aria-hidden="true">✨</div>
+        <h1>Grok 스튜디오</h1>
+        <p>이미지를 만들고, 계속 고치고, 영상으로 움직이세요</p>
       </div>
 
       <p id="gate-message" class="gate-message" role="status">Google 계정으로 로그인해 주세요.</p>
@@ -35,8 +35,8 @@
   <div id="app" class="app" hidden>
     <header class="topbar">
       <div class="topbar-title">
-        <span class="topbar-logo" aria-hidden="true">🎬</span>
-        <strong>Grok 영상 스튜디오</strong>
+        <span class="topbar-logo" aria-hidden="true">✨</span>
+        <strong>Grok 스튜디오</strong>
         <span id="me" class="me" title="로그인 계정"></span>
       </div>
       <div class="topbar-actions">
@@ -49,12 +49,134 @@
     <main class="main">
       <!-- ─────────────────────────── 모드 전환 탭 ─────────────────────────── -->
       <div class="mode-switch" role="tablist" aria-label="작업 고르기">
-        <button id="tab-video" class="mode-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="video-panel">🎬 영상 만들기</button>
+        <button id="tab-image" class="mode-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="image-panel">✨ 이미지 만들기</button>
         <button id="tab-edit" class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="edit-panel">🖼️ 사진 수정</button>
+        <button id="tab-video" class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="video-panel">🎬 영상 만들기</button>
+      </div>
+
+      <!-- ═══════════════════════════ 이미지 만들기 ═══════════════════════════ -->
+      <div id="image-panel" class="mode-panel" role="tabpanel" aria-labelledby="tab-image">
+        <!-- ─────────────────────────── 이미지 생성 카드 ─────────────────────────── -->
+        <section id="image-card" class="card studio-card image-card" aria-labelledby="image-title">
+          <div class="card-head">
+            <h2 id="image-title" class="card-title">✨ 새 이미지 만들기</h2>
+            <a class="console-link" href="https://console.x.ai/team/9dd8bd5b-59e7-4067-8d08-3b123c6a0056" target="_blank" rel="noopener noreferrer">xAI 콘솔 잔액 확인 ↗</a>
+          </div>
+
+          <form id="image-form" class="gen-form" autocomplete="off" novalidate>
+            <div class="field">
+              <div class="field-label-row">
+                <label class="field-label" for="image-prompt">만들고 싶은 장면</label>
+                <span class="field-optional">필수</span>
+              </div>
+              <textarea id="image-prompt" class="prompt-input" rows="4" maxlength="2000" placeholder="원하는 장면을 글로 적어 주세요. 예: 새벽 안개가 낀 호수 위로 해가 떠오르는 풍경, 영화 같은 색감"></textarea>
+              <div class="field-foot">
+                <span class="muted prompt-hint">분위기 · 색감 · 구도를 함께 적으면 원하는 그림에 가깝게 나와요</span>
+                <span id="image-prompt-count" class="muted">0 / 2000</span>
+              </div>
+            </div>
+
+            <fieldset class="field">
+              <legend class="field-label">모델</legend>
+              <div id="image-model-list" class="model-list" role="radiogroup" aria-label="이미지 생성 모델 선택"></div>
+            </fieldset>
+
+            <div class="field" role="group" aria-label="화면비">
+              <span class="field-label">화면비</span>
+              <div id="image-aspect-pills" class="pill-row">
+                <button type="button" class="pill" data-image-aspect="1:1">1:1 정사각</button>
+                <button type="button" class="pill" data-image-aspect="16:9">16:9 가로</button>
+                <button type="button" class="pill" data-image-aspect="9:16">9:16 세로</button>
+                <button type="button" class="pill" data-image-aspect="4:3">4:3</button>
+                <button type="button" class="pill" data-image-aspect="3:4">3:4</button>
+              </div>
+            </div>
+
+            <div id="image-cost-box" class="cost-box" role="status" aria-live="polite">
+              <div class="cost-main">
+                <span class="cost-label">예상 비용</span>
+                <strong id="image-cost-value" class="cost-value">약 $0.02</strong>
+              </div>
+              <p id="image-cost-detail" class="cost-detail"></p>
+              <p class="cost-note">xAI 공식 단가 기준 예상 금액입니다. 생성은 출력 이미지 1장만 과금돼요(grok-imagine-image $0.02 · Image 2.0 1K·Low $0.04). 실제 과금은 응답이 돌려준 금액으로 확정됩니다.</p>
+            </div>
+
+            <button id="image-btn" class="btn btn-primary gen-btn" type="submit">✨ 이미지 생성 · 약 $0.02</button>
+            <p id="image-error" class="form-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <!-- ─────────────────────────── 이미지 결과 카드 ─────────────────────────── -->
+        <section id="image-result-card" class="card status-card" aria-labelledby="image-result-title" hidden>
+          <div class="card-head">
+            <h2 id="image-result-title" class="card-title">✨ 이미지 결과</h2>
+            <span id="image-result-badge" class="status-badge is-pending">만드는 중</span>
+          </div>
+          <p id="image-result-prompt" class="status-prompt"></p>
+
+          <div id="image-result-pending" class="edit-pending" hidden>
+            <div class="progress" aria-hidden="true"><div class="progress-bar is-indeterminate" style="width:30%"></div></div>
+            <p class="status-text">xAI가 이미지를 그리는 중이에요… 보통 5~20초 걸려요.</p>
+          </div>
+
+          <div id="image-result-done" class="image-result" hidden>
+            <img id="image-result-img" class="result-image" alt="생성된 이미지">
+            <div class="result-links">
+              <a id="image-result-open" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer">↗ 새 탭에서 열기</a>
+              <a id="image-result-download" class="btn btn-soft btn-sm" href="#" download>⬇ 다운로드</a>
+            </div>
+
+            <!-- 수정 단계 스트립 (원본 → 1차 → 2차 …) -->
+            <div id="image-steps-wrap" class="steps-wrap" hidden>
+              <span class="steps-label">수정 단계 <span class="muted">· 눌러서 그 단계 보기 · 이어서 계속 수정할 수 있어요</span></span>
+              <div id="image-steps" class="step-strip" role="listbox" aria-label="수정 단계"></div>
+            </div>
+
+            <!-- 🔁 이 결과 계속 수정 (인라인) -->
+            <div id="image-followup" class="followup-panel">
+              <div class="followup-head">
+                <strong class="followup-title">🔁 이 결과 계속 수정</strong>
+                <span id="image-followup-sub" class="followup-sub">지금 보고 있는 이미지를 1번 · 원본으로 놓고 글로 이어서 고쳐요</span>
+              </div>
+              <div class="field">
+                <textarea id="image-followup-prompt" class="prompt-input followup-input" rows="2" maxlength="2000" placeholder="예: 배경을 밤으로 바꿔 줘 / 옷을 흰색으로"></textarea>
+                <div class="field-foot">
+                  <span class="muted prompt-hint">다시 올리지 않아도 이어서 고칠 수 있어요 · 단계는 원본 → 1차 → 2차…로 쌓여요</span>
+                  <span id="image-followup-count" class="muted">0 / 2000</span>
+                </div>
+              </div>
+              <button id="image-followup-btn" class="btn btn-primary followup-btn" type="button">🔁 바로 수정 적용 · 약 $0.022</button>
+              <p id="image-followup-error" class="form-error" role="alert" hidden></p>
+              <p id="image-followup-progress" class="status-text" role="status" hidden></p>
+            </div>
+
+            <div class="result-actions">
+              <button id="image-to-edit" class="btn btn-soft" type="button">🔁 이 사진 수정하기</button>
+              <button id="image-to-video" class="btn btn-primary" type="button">🎬 이 사진으로 영상 만들기</button>
+            </div>
+            <p class="image-actions-note">🔁 이 사진 수정하기를 누르면 지금 보고 있는 단계를 <strong>🖼️ 사진 수정</strong> 탭에 <strong>1번 · 원본</strong>으로 옮겨요 — 참고 사진을 더해 합성하거나 글로 고칠 수 있어요.</p>
+            <p id="image-to-video-note" class="cost-note" hidden></p>
+            <p id="image-result-meta" class="status-text"></p>
+            <p id="image-revised" class="cost-note" hidden></p>
+            <p class="cost-note">이미지는 이 브라우저 탭에만 잠시 보관돼요(새로 고치면 목록에는 명령 기록만 남아요). 필요하면 지금 저장해 두세요.</p>
+          </div>
+
+          <p id="image-result-error" class="form-error" role="alert" hidden></p>
+        </section>
+
+        <!-- ─────────────────────────── 최근 이미지 생성 ─────────────────────────── -->
+        <section class="card recent-card" aria-labelledby="image-recent-title">
+          <div class="card-head">
+            <h2 id="image-recent-title" class="card-title">🗂 최근 이미지 생성</h2>
+            <span id="image-recent-count" class="count">0개</span>
+          </div>
+          <div id="image-recent-list" class="recent-list"></div>
+          <p id="image-recent-empty" class="empty-inline">아직 만든 이미지가 없습니다. 위에서 원하는 장면을 글로 적고 첫 이미지를 만들어 보세요.</p>
+        </section>
       </div>
 
       <!-- ═══════════════════════════ 영상 만들기 ═══════════════════════════ -->
-      <div id="video-panel" class="mode-panel" role="tabpanel" aria-labelledby="tab-video">
+      <div id="video-panel" class="mode-panel" role="tabpanel" aria-labelledby="tab-video" hidden>
         <!-- ─────────────────────────── 만들기 카드 ─────────────────────────── -->
         <section id="studio-card" class="card studio-card" aria-labelledby="studio-title">
           <div class="card-head">
@@ -290,18 +412,42 @@
           <div id="edit-result-done" class="edit-result" hidden>
             <div class="before-after">
               <figure class="ba-figure">
-                <img id="edit-before-img" class="ba-img" alt="수정 전 원본 사진">
-                <figcaption class="ba-caption">Before · 1번 원본</figcaption>
+                <img id="edit-before-img" class="ba-img" alt="수정 전 사진">
+                <figcaption id="edit-before-caption" class="ba-caption">Before · 1번 원본</figcaption>
               </figure>
               <figure class="ba-figure">
                 <img id="edit-after-img" class="ba-img" alt="수정 후 결과 사진">
-                <figcaption class="ba-caption">After · 수정본</figcaption>
+                <figcaption id="edit-after-caption" class="ba-caption">After · 1차 수정</figcaption>
               </figure>
             </div>
             <div class="result-links">
               <a id="edit-result-open" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer">↗ 새 탭에서 열기</a>
               <a id="edit-result-download" class="btn btn-soft btn-sm" href="#" download>⬇ 다운로드</a>
             </div>
+
+            <!-- 수정 단계 스트립 (원본 → 1차 → 2차 …) -->
+            <div id="edit-steps-wrap" class="steps-wrap" hidden>
+              <span class="steps-label">수정 단계 <span class="muted">· 눌러서 그 단계 보기 · 이어서 계속 수정할 수 있어요</span></span>
+              <div id="edit-steps" class="step-strip" role="listbox" aria-label="수정 단계"></div>
+            </div>
+
+            <!-- 🔁 이 결과 계속 수정 (인라인) -->
+            <div id="edit-followup" class="followup-panel">
+              <div class="followup-head">
+                <strong class="followup-title">🔁 이 결과 계속 수정</strong>
+                <span id="edit-followup-sub" class="followup-sub">지금 결과 이미지를 1번 · 원본으로 놓고 글로 이어서 고쳐요</span>
+              </div>
+              <div class="field">
+                <textarea id="edit-followup-prompt" class="prompt-input followup-input" rows="2" maxlength="2000" placeholder="예: 배경을 밤으로 바꿔 줘 / 옷을 흰색으로"></textarea>
+                <div class="field-foot">
+                  <span class="muted prompt-hint">다시 올리지 않아도 이어서 고칠 수 있어요 · 단계는 원본 → 1차 → 2차…로 쌓여요</span>
+                  <span id="edit-followup-count" class="muted">0 / 2000</span>
+                </div>
+              </div>
+              <button id="edit-followup-btn" class="btn btn-primary followup-btn" type="button">🔁 바로 수정 적용 · 약 $0.022</button>
+              <p id="edit-followup-error" class="form-error" role="alert" hidden></p>
+            </div>
+
             <button id="edit-to-video" class="btn btn-primary edit-to-video" type="button">🎬 이 사진으로 영상 만들기</button>
             <p id="edit-to-video-note" class="cost-note" hidden></p>
             <p id="edit-result-meta" class="status-text"></p>
@@ -325,8 +471,8 @@
     </main>
 
     <footer class="foot">
-      영상 생성·사진 수정 비용은 xAI API 계정에서 차감됩니다. API 키는 이 페이지가 아니라 중계 서버에만 보관됩니다.
-      최근 기록은 이 브라우저(localStorage)에만 남고, 사진과 편집 이미지는 저장하지 않습니다.
+      이미지 생성·사진 수정·영상 생성 비용은 xAI API 계정에서 차감됩니다. API 키는 이 페이지가 아니라 중계 서버에만 보관됩니다.
+      최근 기록은 이 브라우저(localStorage)에만 남고, 사진과 결과 이미지는 저장하지 않습니다.
     </footer>
   </div>
 
@@ -336,6 +482,6 @@
 
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
