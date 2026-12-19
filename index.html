@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Grok 영상 스튜디오 — Google 로그인 뒤에만 열리는 Grok 영상 생성 웹앱">
+  <title>🎬 Grok 영상 스튜디오</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <!-- ───────────────────────────── 로그인 게이트 ───────────────────────────── -->
+  <section id="gate" class="gate" hidden>
+    <div class="gate-card">
+      <div class="gate-brand">
+        <div class="gate-logo" aria-hidden="true">🎬</div>
+        <h1>Grok 영상 스튜디오</h1>
+        <p>프롬프트만 적으면 Grok이 영상을 만들어 줍니다</p>
+      </div>
+
+      <p id="gate-message" class="gate-message" role="status">Google 계정으로 로그인해 주세요.</p>
+      <div id="google-button" class="gate-google"></div>
+      <button id="gate-retry" class="btn btn-ghost btn-sm" type="button" hidden>다시 시도</button>
+
+      <div id="gate-config" class="notice notice-warn" hidden></div>
+
+      <p class="gate-foot">로그인 정보는 이 브라우저 탭(sessionStorage)에만 보관되고, 생성 기록은 이 기기의 브라우저(localStorage)에만 남습니다. xAI API 키는 서버에만 있습니다.</p>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────── 앱 화면 ──────────────────────────────── -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="topbar-title">
+        <span class="topbar-logo" aria-hidden="true">🎬</span>
+        <strong>Grok 영상 스튜디오</strong>
+        <span id="me" class="me" title="로그인 계정"></span>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost btn-sm" href="https://leedongx3-commits.github.io/">🏠 포털</a>
+        <button id="theme-btn" class="btn btn-ghost btn-sm" type="button" title="테마 바꾸기">🖥 자동</button>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">로그아웃</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- ─────────────────────────── 만들기 카드 ─────────────────────────── -->
+      <section class="card studio-card" aria-labelledby="studio-title">
+        <div class="card-head">
+          <h2 id="studio-title" class="card-title">🎥 새 영상 만들기</h2>
+          <a id="console-link" class="console-link" href="https://console.x.ai/team/9dd8bd5b-59e7-4067-8d08-3b123c6a0056" target="_blank" rel="noopener noreferrer">xAI 콘솔 잔액 확인 ↗</a>
+        </div>
+
+        <form id="gen-form" class="gen-form" autocomplete="off" novalidate>
+          <div class="field">
+            <label class="field-label" for="prompt">프롬프트</label>
+            <textarea id="prompt" class="prompt-input" rows="4" maxlength="2000" placeholder="예: 새벽 안개가 낀 호수 위로 해가 떠오르고, 카메라가 천천히 뒤로 빠진다"></textarea>
+            <div class="field-foot"><span id="prompt-count" class="muted">0 / 2000</span></div>
+          </div>
+
+          <fieldset class="field">
+            <legend class="field-label">모델</legend>
+            <div id="model-list" class="model-list" role="radiogroup" aria-label="모델 선택"></div>
+          </fieldset>
+
+          <div class="option-grid">
+            <div class="field" role="group" aria-label="길이">
+              <span class="field-label">길이</span>
+              <div id="duration-pills" class="pill-row">
+                <button type="button" class="pill" data-group="duration" data-value="5">5초</button>
+                <button type="button" class="pill" data-group="duration" data-value="10">10초</button>
+              </div>
+            </div>
+
+            <div class="field" role="group" aria-label="해상도">
+              <span class="field-label">해상도</span>
+              <div id="resolution-pills" class="pill-row">
+                <button type="button" class="pill" data-group="resolution" data-value="480p">480p</button>
+                <button type="button" class="pill" data-group="resolution" data-value="720p">720p</button>
+              </div>
+            </div>
+
+            <div class="field" role="group" aria-label="화면비">
+              <span class="field-label">화면비</span>
+              <div id="aspect-pills" class="pill-row">
+                <button type="button" class="pill" data-group="aspect" data-value="16:9">16:9 가로</button>
+                <button type="button" class="pill" data-group="aspect" data-value="9:16">9:16 세로</button>
+                <button type="button" class="pill" data-group="aspect" data-value="1:1">1:1 정사각</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="cost-box" class="cost-box" role="status" aria-live="polite">
+            <div class="cost-main">
+              <span class="cost-label">예상 비용</span>
+              <strong id="cost-value" class="cost-value">$0.10</strong>
+            </div>
+            <p id="cost-detail" class="cost-detail"></p>
+            <p class="cost-note">xAI 공식 단가 기준 예상 금액입니다. 실제 과금은 생성이 끝날 때 xAI가 계산한 금액으로 확정됩니다.</p>
+          </div>
+
+          <button id="gen-btn" class="btn btn-primary gen-btn" type="submit">🎬 영상 생성 · 약 $0.10</button>
+          <p id="gen-error" class="form-error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <!-- ─────────────────────────── 진행·결과 카드 ─────────────────────────── -->
+      <section id="status-card" class="card status-card" aria-labelledby="status-title" hidden>
+        <div class="card-head">
+          <h2 id="status-title" class="card-title">⏳ 생성 중</h2>
+          <span id="status-badge" class="status-badge is-pending">대기 중</span>
+        </div>
+        <p id="status-prompt" class="status-prompt"></p>
+        <div class="progress" aria-hidden="true"><div id="progress-bar" class="progress-bar"></div></div>
+        <p id="status-text" class="status-text" role="status" aria-live="polite"></p>
+
+        <div id="result-video-wrap" class="video-wrap" hidden>
+          <video id="result-video" class="result-video" controls playsinline preload="metadata"></video>
+          <div class="result-links">
+            <a id="result-open" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer">↗ 새 탭에서 열기</a>
+            <a id="result-download" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer" download>⬇ 다운로드</a>
+          </div>
+          <p class="cost-note">영상 링크는 xAI가 제공하는 임시 주소예요. 오래 두면 만료될 수 있으니 필요하면 바로 저장해 두세요.</p>
+        </div>
+      </section>
+
+      <!-- ─────────────────────────── 최근 생성 목록 ─────────────────────────── -->
+      <section class="card recent-card" aria-labelledby="recent-title">
+        <div class="card-head">
+          <h2 id="recent-title" class="card-title">🗂 최근 생성</h2>
+          <span id="recent-count" class="count">0개</span>
+        </div>
+        <div id="recent-list" class="recent-list"></div>
+        <p id="recent-empty" class="empty-inline">아직 만든 영상이 없습니다. 위에서 프롬프트를 적고 첫 영상을 만들어 보세요.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      영상 생성 비용은 xAI API 계정에서 차감됩니다. API 키는 이 페이지가 아니라 중계 서버에만 보관됩니다.
+      최근 생성 기록은 이 브라우저(localStorage)에만 남습니다.
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
