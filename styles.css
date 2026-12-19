@@ -390,3 +390,85 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 @media (max-width: 370px) {
   .app { padding-left: 12px; padding-right: 12px; }
 }
+
+/* ═══════════════════════════════════════════════════ 모드 전환 탭 */
+.mode-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 5px; box-shadow: var(--shadow);
+}
+.mode-tab {
+  border: 0; background: transparent; color: var(--ink-muted);
+  min-height: 44px; border-radius: 10px; font-size: 14px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.mode-tab:hover { color: var(--ink); }
+.mode-tab.is-active { background: var(--accent); color: var(--accent-ink); }
+.mode-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* ═══════════════════════════════════════════ 사진 수정 — 여러 장 */
+.edit-photo-drop { cursor: pointer; }
+.edit-photo-drop.has-photo {
+  align-items: stretch; justify-content: flex-start; flex-direction: column; padding: 10px;
+}
+.edit-photo-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.edit-photo-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0;
+}
+.edit-photo-item.is-original {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft);
+}
+.edit-photo-thumb-wrap { position: relative; flex: 0 0 76px; width: 76px; height: 76px; }
+.edit-photo-thumb {
+  width: 76px; height: 76px; object-fit: cover; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface-2); display: block;
+}
+.edit-photo-badge {
+  position: absolute; left: 4px; bottom: 4px; font-size: 10.5px; font-weight: 800;
+  padding: 1px 6px; border-radius: 999px; background: rgba(15, 23, 42, 0.8); color: #fff; white-space: nowrap;
+}
+.edit-photo-item.is-original .edit-photo-badge { background: var(--accent); color: var(--accent-ink); }
+.edit-photo-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.edit-photo-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.mini-btn {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-2);
+  border-radius: 8px; min-height: 34px; padding: 0 8px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+}
+.mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+.mini-btn:disabled, .mini-icon:disabled { opacity: 0.4; cursor: default; }
+.mini-icon {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-2);
+  border-radius: 8px; width: 34px; height: 34px; padding: 0; font-size: 14px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.mini-icon:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.edit-photo-item .photo-remove { flex: 0 0 34px; width: 34px; height: 34px; font-size: 16px; }
+.edit-photo-add { width: 100%; }
+.edit-photo-add .muted { font-weight: 600; }
+
+/* ═══════════════════════════════════════ 편집 결과 Before / After */
+.edit-result, .edit-pending { display: flex; flex-direction: column; gap: 10px; }
+.before-after { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 560px) { .before-after { grid-template-columns: 1fr 1fr; } }
+.ba-figure { margin: 0; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ba-img {
+  width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--border); display: block;
+}
+.ba-caption { font-size: 12px; font-weight: 700; color: var(--ink-2); text-align: center; }
+.edit-to-video { width: 100%; min-height: 46px; font-size: 14px; font-weight: 800; border-radius: 12px; }
+.status-badge.is-meta { background: var(--surface-2); color: var(--ink-muted); border: 1px solid var(--border); }
+
+/* ═══════════════════════════════════════════ 영상 이어서 연장 */
+.extend-panel {
+  margin-top: 4px; border-top: 1px dashed var(--border-strong); padding-top: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.extend-head { display: flex; flex-direction: column; gap: 2px; }
+.extend-title { font-size: 14px; font-weight: 800; }
+.extend-sub { font-size: 12px; color: var(--ink-muted); line-height: 1.45; }
+.extend-form { display: flex; flex-direction: column; gap: 10px; }
+.extend-btn { width: 100%; min-height: 46px; font-size: 14px; font-weight: 800; border-radius: 12px; }
+.extend-cost { background: var(--surface-2); border: 1px solid var(--border); }

@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Grok 영상 스튜디오 — Google 로그인 뒤에만 열리는 Grok 영상 생성·사진 수정 웹앱">
+  <title>preview — Grok 영상 스튜디오</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body>
+  <!-- 임시 프리뷰(_preview.html) — 자동 UI 확인용. 커밋 후 삭제한다. 비밀값 없음 -->
+  <script>
+  (function () {
+    try {
+      sessionStorage.setItem('grok-video.session', JSON.stringify({ token: 'preview-token', email: 'preview@example.com', name: 'preview', exp: Date.now() + 3600000 }));
+      var params = new URLSearchParams(location.search);
+      sessionStorage.setItem('grok-video.mode', params.get('mode') === 'edit' ? 'edit' : 'video');
+      if (params.get('reset') === '1') {
+        localStorage.removeItem('grok-video.edits.v1');
+        localStorage.removeItem('grok-video.recent.v1');
+        localStorage.removeItem('grok-video.theme');
+      }
+      if (params.get('seed') === '1') {
+        localStorage.setItem('grok-video.recent.v1', JSON.stringify([{
+          id: 'gv_preview1', requestId: 'req-preview-1',
+          prompt: '새벽 안개가 낀 호수 위로 해가 떠오르고, 카메라가 천천히 뒤로 빠진다',
+          hasImage: false, model: 'grok-imagine-video-1.5-lite', duration: 10, resolution: '480p', aspectRatio: '16:9',
+          status: 'done', progress: 100,
+          videoUrl: 'https://media.x.ai/v1/docs/i2v-portrait-wave-4cb4c17c.mp4', videoDuration: 10, costUsd: 0.25,
+          error: null, networkError: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        }]));
+      }
+    } catch (err) { /* noop */ }
+    window.__PREVIEW_EDITED_B64__ = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCALQA8ADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD2CiiivjD6kKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoqSGGSZsRIWP8quQ6XKwzIyp7dTQTKcY7sz6K2F0qIKN7uW9RgVKNPtgADGT7ljzQZPEQRhUVvfYLb/nl/48f8aa+m27YwGT/dPX86A+sRMOitZ9KUn5JWA9xmqkmn3CdFDjGcqaC41YPqVKKUggkEEEcEGkoNAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiitKz04t81wCq9l7n60EymoK7KdtbSXDYjHHdj0FasGnQxgF8yN78D8quKqooVAFUdgMUtBxzryltoIAAAAAAOABS0UUGIUUUUAFFFFABRRRQBHNDHMuJUDD+VZ9zpnVrdv+At/Q1qUUFxqShszmGVkYq4KsOxGKSuiubaO4XEg57MOorFurWS3b5hlCcBh3oOynWU9OpXooooNQooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiitTS7T/ltKv+4D/Ogmc1BXY/TrHZiWYfP1VT29z71o0UUHnzm5u7CiiigkKKKKACiiigAooooAKKKKACiiigApsiLIhRwCp6g06igDAvbRrZ+5jPRv6Gq1dNIiyIUcAqeoNYF5btbylSDtP3T6ig7aNXn0e5BRRRQbhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBZsLf7ROAfuLy3+FbwAAAAAA4AFQ2MHkW6qfvHlvrU9BwVanPLyCiiigyCiiigAooooAKKKKACiiigAooooAKKKKACiiigAqC9txcQleA45UntU9FA02ndHMEEEgggjgg0laWsQbXWYdG4b6/5/lWbQejCXPG4UUUUFBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFWdPi866QEZUfMarVr6NGVikc5+Y4HHp/+ugzqy5YtmjRRRQeeFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAQ3kXnW7pjLYyv1rna6iuf1CMx3cgOeTuBx60HVhpbxK9FFFB1BRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFdDYJss4hnPy5/Pmuerpo0CRqgzhQAM0HNiXokOooooOQKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKydaTEsb56rjH0/wD11rVna0gMMb85DY/Mf/WoNaLtNGRRRRQd4UUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABXUVy9dOjB1DKcqRkUHLiegtFFFByhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABVDWf+PVf98fyNX6z9aYCBFz8xbI/L/69BpS+NGPRRRQegFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAV0Ni4e0iIz93HPtxXPVsaPJugaM5+Q8fQ/5NBhiFeNzQooooOIKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKydacGSJOcgE/n/8AqrWrA1GTzLt+uF+UZ9v/AK+aDbDq87laiiig7gooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACrely+VdKCcK/wAp/pVSigUo8yszqKKhtJhPArjGTwR6GpqDzGrOzCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAI7mTyYHk4+UcZ9e1c4SSSSSSeSTWlrMwJSEYOPmPt6VmUHbh42jfuFFFFBuFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAXNNufIl2sT5bcHngH1rcrl62NLuvMXyZCNyj5fcUHLXp/aRoUUUUHKFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABUVzMtvC0jc46D1NSEgAkkADkk1g39ybiXjGxchf8aDSlT535EEjtI5dySx6k02iig9AKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAClBIIIJBHIIpKKANvT70TjZJgSj/AMeq7XMAkEEEgjkEVrWeohvluCFbs3Y/Wg5KtG2sTRooooOYKKKKACiiigAooooAKKKKACiiigApCQASSABySabNKkKb5GCr0rFvb17jKj5Ys9O5+tBpTpub8h2oXpnOyPIiH/j1UqKKDujFRVkFFFFBQUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAcN/wAJ9/1Df/I//wBjR/wn3/UN/wDI/wD9jXD0V95/YuC/k/F/5nyH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5Hcf8ACff9Q3/yP/8AY0f8J9/1Df8AyP8A/Y1w9FH9i4L+T8X/AJh/amK/n/Bf5Hcf8J9/1Df/ACP/APY0f8J9/wBQ3/yP/wDY1w9FH9i4L+T8X/mH9qYr+f8ABf5HoVp8SpLfC/2buj/um4/+xruNE8XaNrCqILpYZmIUQXBCOSSQAOcMTjsT1FeC0VjWyHCzjamuV+t/zFHMa3Neev4fkfTNFeC6J4u1nR2UQXTTQqAoguCXQAAgAc5UDPYjoK7DSviehULq1gwYA5ktjkE54G1jwMd9x6e/HhV8ixNLWHvLy/yO6nj6Uvi0PSqK5S28f+HpoFeS7kgY5zHJC5Zee+0EfrWrF4j0WWJJF1axCsAwDTqp59QTkH2NedPB16fxQa+TOmNanLaSNaisz/hING/6C+n/APgSn+NVb3xboNns87VLdt+ceSTL09dmcde9THDVpOyg38mN1YLVtG7RXG3nxG0K3lCxG6ulIzviiwB7fMVOfw71y2o/E3UZty2Fnb2ylNuXJkdW5+YHgenBB6V2UcoxdX7FvXT/AIJjPGUYdb+h6tc3ENrA011NHDCuNzyMFUZOOSfeuM174i6dYOYdOja/lBwzK2yMdRw2DnoOgwQeteValqd9qcvmahdzXDAlgJHJC567R0A6cD0qnXuYbh+nDWu+byWi/wA/yOCrmMnpTVju5viG8z75NPLN0/1//wBjTP8AhPv+ob/5H/8Asa4eiu7+xcF/J+L/AMyVmmKX2vwX+R3H/Cff9Q3/AMj/AP2NH/Cff9Q3/wAj/wD2NcPRR/YuC/k/F/5h/amK/n/Bf5Hcf8J9/wBQ3/yP/wDY0f8ACff9Q3/yP/8AY1w9FH9i4L+T8X/mH9qYr+f8F/kdx/wn3/UN/wDI/wD9jR/wn3/UN/8AI/8A9jXD0Uf2Lgv5Pxf+Yf2piv5/wX+R3H/Cff8AUN/8j/8A2NH/AAn3/UN/8j//AGNcPRR/YuC/k/F/5h/amK/n/Bf5Hcf8J9/1Df8AyP8A/Y0f8J9/1Df/ACP/APY1w9FH9i4L+T8X/mH9qYr+f8F/kdx/wn3/AFDf/I//ANjR/wAJ9/1Df/I//wBjXD0Uf2Lgv5Pxf+Yf2piv5/wX+R3H/Cff9Q3/AMj/AP2NH/Cff9Q3/wAj/wD2NcPRR/YuC/k/F/5h/amK/n/Bf5Hcf8J9/wBQ3/yP/wDY0f8ACff9Q3/yP/8AY1w9FH9i4L+T8X/mH9qYr+f8F/kdx/wn3/UN/wDI/wD9jR/wn3/UN/8AI/8A9jXD0Uf2Lgv5Pxf+Yf2piv5/wX+R3H/Cff8AUN/8j/8A2NH/AAn3/UN/8j//AGNcPRR/YuC/k/F/5h/amK/n/Bf5Hcf8J9/1Df8AyP8A/Y0f8J9/1Df/ACP/APY1w9FH9i4L+T8X/mH9qYr+f8F/kdx/wn3/AFDf/I//ANjR/wAJ9/1Df/I//wBjXD0Uf2Lgv5Pxf+Yf2piv5/wX+R3H/Cff9Q3/AMj/AP2NH/Cff9Q3/wAj/wD2NcPRR/YuC/k/F/5h/amK/n/Bf5Hcf8J9/wBQ3/yP/wDY0f8ACff9Q3/yP/8AY1w9FH9i4L+T8X/mH9qYr+f8F/kdx/wn3/UN/wDI/wD9jR/wn3/UN/8AI/8A9jXD0Uf2Lgv5Pxf+Yf2piv5/wX+R3H/Cff8AUN/8j/8A2NH/AAn3/UN/8j//AGNcPRR/YuC/k/F/5h/amK/n/Bf5Hcf8J9/1Df8AyP8A/Y0f8J9/1Df/ACP/APY1w9FH9i4L+T8X/mH9qYr+f8F/kdx/wn3/AFDf/I//ANjR/wAJ9/1Df/I//wBjXD0Uf2Lgv5Pxf+Yf2piv5/wX+QUUUV6h54UUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAM81PX9KPNT1/Sq1FfPf2tW7L8f8z3/wCyqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWfNT1/SjzU9f0qtRR/a1bsvx/zD+yqPd/h/kWldWOAadVe3++fpVivWwdeVenzy3PKxdGNCpyR2Ciiius5QooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAp0UUV8WfYhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUASW/3z9KsVXt/vn6VYr6PLP4HzZ89mX8d+iCiiivRPPCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigCnRRRXxZ9iFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBJb/fP0qxVe3++fpVivo8s/gfNnz2Zfx36IKKKK9E88KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAKdFFFfFn2IUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAElv98/SrFV7f75+lWK+jyz+B82fPZl/Hfogooor0TzwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAp0UUV8WfYhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUVqDQb8yWsYSAzXJiEUX2mLe3mAFPl3ZGQw6gYzzTSbBtLcy6K0X0W+XbtjjkVlkcPFMki4RC7/MpIyFBOM5qaHw7qM8ds8K2ri5kEMOLyEl3+X5QN2c/OvHbNHK+wuZdzIorTj0O9kkkWM2jeXH5rsLyEqq7lXJbdgcsoxnPNQHTLtdQjsnjCzvjb8wKkEZDBhwVxzkcYosw5kU6KKKQyS3++fpViobRS8wUYBPHzEAfmamr6PLP4HzZ89mX8f5BRT7eJp544UIDyMEG44GSccmmujRuyOpV1OCD1Br0DzxKKKKYBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAFOiiiviz7EKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACuzTUdLGs6FfefYgWxsfOcLcecPLSNXyMbCBtPTqAMZrjKKpSsKUbnUaVe2OlWVxam9juGuFmYvEj7EP2aaNF+ZQcs0vPGBgc+kWhalaWv/CO+fLs+yaq9zN8pOyM+RhuBz9xuBzx9K5yijmYuRHTRSacqalCt1ptsLmzESNAtyU3ieJ/m3qWzhW6ccUkF/ajVdPgSYNDBZS2X2hhtUtIsvzc8hQ0vU44XPFc1RRzByHZtfJa+GtKSe9/cPptwhstrHzHaacI/Tb8rYPJyNvHWrzeKLN9T1K4NzEwfUJZd0yzHzrc42IqqQCBhvlfA+f6159RT9oyfZpnZ6BrVlbyaTcTTFbpZreK6OxjiCKTdu6c5AjGBz+7PqKml16CHR4FspIEeOODy4dspdJUKln5PljJUnIGTux6muKt/vn6VYr38uipUU33PDzBuNZpHa3uqaZNBLaWFwI9jGG1dlK4SZlaQkkcBcMvP97IrltauUvdZv7qIYjnuJJVHoGYkfzqnRXfGCicDlcKKKKskKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAp0UUV8WfYhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUASW/3z9KsVXt/vn6VYr6PLP4HzZ89mX8d+iCiiivRPPCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigCnRRRXxZ9iFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBJb/fP0qxVe3++fpVivo8s/gfNnz2Zfx36IKKKK9E88KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAKdFFFfFn2IUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAElv8AfP0qxVe3++fpVivo8s/gfNnz2Zfx36IKKKK9E88KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAKdFFFfFn2IUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAElv98/SrFV7f75+lWK+jyz+B82fPZl/Hfogooor0TzwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAp0UUV8WfYhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUASW/3z9KsVXt/vn6VYr6PLP4HzZ89mX8d+iCiiivRPPCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigBuxf7o/KjYv8AdH5U6is/Zw7Iv2k+7G7F/uj8qNi/3R+VOoo9nDsg9pPuxuxf7o/KjYv90flTqKPZw7IPaT7sbsX+6Pyo2L/dH5U6ij2cOyD2k+7G7F/uj8qNi/3R+VOoo9nDsg9pPuxuxf7o/KjYv90flTqKPZw7IPaT7sbsX+6Pyo2L/dH5U6ij2cOyD2k+7G7F/uj8qNi/3R+VOoo9nDsg9pPuxuxf7o/KjYv90flTqKPZw7IPaT7sbsX+6Pyo2L/dH5U6ij2cOyD2k+7G7F/uj8qNi/3R+VOoo9nDsg9pPuxuxf7o/KjYv90flTqKPZw7IPaT7sbsX+6Pyo2L/dH5U6ij2cOyD2k+7G7F/uj8qNi/3R+VOoo9nDsg9pPuxuxf7o/KjYv90flTqKPZw7IPaT7sbsX+6Pyo2L/dH5U6ij2cOyD2k+7G7F/uj8qNi/3R+VOoo9nDsg9pPuxuxf7o/KjYv90flTqKPZw7IPaT7sbsX+6Pyo2L/dH5U6ij2cOyD2k+7G7F/uj8qNi/3R+VOoo9nDsg9pPuxuxf7o/KjYv90flTqKPZw7IPaT7sQKB0AFLRRVpJaIltvVhRRRTEFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB//9k=';
+    var origFetch = window.fetch ? window.fetch.bind(window) : null;
+    window.fetch = function (url, opts) {
+      var u = String(url || '');
+      if (u.indexOf('ai-office-relay-8k41.onrender.com') >= 0) {
+        var path = u.replace(/^https:\/\/ai-office-relay-8k41\.onrender\.com/, '');
+        if (path.indexOf('/health') === 0) {
+          return Promise.resolve(new Response('{"ok":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
+        if (path.indexOf('/api/grok-image/edit') === 0) {
+          var body = { model: 'grok-imagine-image-2.0', image_count: 2, image_url: null, b64_json: window.__PREVIEW_EDITED_B64__, mime_type: 'image/jpeg', revised_prompt: null, cost_usd: 0.06 };
+          return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
+        return Promise.resolve(new Response('{"detail":"preview stub"}', { status: 404, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return origFetch(url, opts);
+    };
+    document.addEventListener('DOMContentLoaded', function () {
+      var inputs = document.querySelectorAll('.photo-input');
+      Array.prototype.forEach.call(inputs, function (i) {
+        i.removeAttribute('hidden');
+        i.style.cssText = 'display:block !important;position:fixed;top:0;left:0;width:150px;height:26px;opacity:0.01;z-index:9999;';
+      });
+    });
+  })();
+  </script>
+  <!-- ───────────────────────────── 로그인 게이트 ───────────────────────────── -->
+  <section id="gate" class="gate" hidden>
+    <div class="gate-card">
+      <div class="gate-brand">
+        <div class="gate-logo" aria-hidden="true">🎬</div>
+        <h1>Grok 영상 스튜디오</h1>
+        <p>영상을 만들고, 사진은 글로 명령해 고칩니다</p>
+      </div>
+
+      <p id="gate-message" class="gate-message" role="status">Google 계정으로 로그인해 주세요.</p>
+      <div id="google-button" class="gate-google"></div>
+      <button id="gate-retry" class="btn btn-ghost btn-sm" type="button" hidden>다시 시도</button>
+
+      <div id="gate-config" class="notice notice-warn" hidden></div>
+
+      <p class="gate-foot">로그인 정보는 이 브라우저 탭(sessionStorage)에만 보관되고, 생성·수정 기록은 이 기기의 브라우저(localStorage)에만 남습니다. 사진과 결과 이미지는 저장하지 않으며, xAI API 키는 서버에만 있습니다.</p>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────── 앱 화면 ──────────────────────────────── -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="topbar-title">
+        <span class="topbar-logo" aria-hidden="true">🎬</span>
+        <strong>Grok 영상 스튜디오</strong>
+        <span id="me" class="me" title="로그인 계정"></span>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost btn-sm" href="https://leedongx3-commits.github.io/">🏠 포털</a>
+        <button id="theme-btn" class="btn btn-ghost btn-sm" type="button" title="테마 바꾸기">🖥 자동</button>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">로그아웃</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- ─────────────────────────── 모드 전환 탭 ─────────────────────────── -->
+      <div class="mode-switch" role="tablist" aria-label="작업 고르기">
+        <button id="tab-video" class="mode-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="video-panel">🎬 영상 만들기</button>
+        <button id="tab-edit" class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="edit-panel">🖼️ 사진 수정</button>
+      </div>
+
+      <!-- ═══════════════════════════ 영상 만들기 ═══════════════════════════ -->
+      <div id="video-panel" class="mode-panel" role="tabpanel" aria-labelledby="tab-video">
+        <!-- ─────────────────────────── 만들기 카드 ─────────────────────────── -->
+        <section id="studio-card" class="card studio-card" aria-labelledby="studio-title">
+          <div class="card-head">
+            <h2 id="studio-title" class="card-title">🎥 새 영상 만들기</h2>
+            <a id="console-link" class="console-link" href="https://console.x.ai/team/9dd8bd5b-59e7-4067-8d08-3b123c6a0056" target="_blank" rel="noopener noreferrer">xAI 콘솔 잔액 확인 ↗</a>
+          </div>
+
+          <form id="gen-form" class="gen-form" autocomplete="off" novalidate>
+            <div class="field">
+              <div class="field-label-row">
+                <label class="field-label" for="prompt">프롬프트</label>
+                <span id="prompt-optional" class="field-optional" hidden>사진 첨부 시 선택</span>
+              </div>
+              <textarea id="prompt" class="prompt-input" rows="4" maxlength="2000" placeholder="예: 새벽 안개가 낀 호수 위로 해가 떠오르고, 카메라가 천천히 뒤로 빠진다"></textarea>
+              <div class="field-foot">
+                <span id="prompt-hint" class="muted prompt-hint">영상으로 만들 장면·움직임을 적어 주세요 (사진을 첨부하면 비워 두어도 돼요)</span>
+                <span id="prompt-count" class="muted">0 / 2000</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label class="field-label" id="photo-label" for="photo-input">사진 첨부</label>
+                <span class="field-optional">선택 · 사진을 첫 장면으로 움직여요</span>
+              </div>
+              <div id="photo-drop" class="photo-drop" role="button" tabindex="0" aria-labelledby="photo-label" aria-describedby="photo-help">
+                <input id="photo-input" class="photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                <div id="photo-empty" class="photo-empty">
+                  <span class="photo-empty-icon" aria-hidden="true">🖼️</span>
+                  <span class="photo-empty-main">눌러서 사진 고르기 · 데스크톱은 끌어다 놓기</span>
+                  <span id="photo-help" class="photo-empty-sub">JPG · PNG · WebP · 큰 사진은 최대 1280px로 자동 축소해요</span>
+                </div>
+                <div id="photo-preview" class="photo-preview" hidden>
+                  <img id="photo-thumb" class="photo-thumb" alt="첨부한 사진 미리보기">
+                  <div class="photo-info">
+                    <strong id="photo-name" class="photo-name"></strong>
+                    <span id="photo-meta" class="photo-meta"></span>
+                    <span class="photo-note">이 사진을 첫 장면으로 움직이는 영상을 만듭니다. · 눌러서 바꾸기</span>
+                  </div>
+                  <button id="photo-remove" class="photo-remove" type="button" aria-label="사진 첨부 해제" title="첨부 해제">×</button>
+                </div>
+              </div>
+              <p id="photo-error" class="form-error" role="alert" hidden></p>
+            </div>
+
+            <fieldset class="field">
+              <legend class="field-label">모델</legend>
+              <div id="model-list" class="model-list" role="radiogroup" aria-label="모델 선택"></div>
+            </fieldset>
+
+            <div class="option-grid">
+              <div class="field" role="group" aria-label="길이">
+                <span class="field-label">길이</span>
+                <div id="duration-pills" class="pill-row">
+                  <button type="button" class="pill" data-group="duration" data-value="5">5초</button>
+                  <button type="button" class="pill" data-group="duration" data-value="10">10초</button>
+                  <button type="button" class="pill" data-group="duration" data-value="15">15초</button>
+                </div>
+              </div>
+
+              <div class="field" role="group" aria-label="해상도">
+                <span class="field-label">해상도</span>
+                <div id="resolution-pills" class="pill-row">
+                  <button type="button" class="pill" data-group="resolution" data-value="480p">480p</button>
+                  <button type="button" class="pill" data-group="resolution" data-value="720p">720p</button>
+                </div>
+              </div>
+
+              <div class="field" role="group" aria-label="화면비">
+                <span class="field-label">화면비</span>
+                <div id="aspect-pills" class="pill-row">
+                  <button type="button" class="pill" data-group="aspect" data-value="16:9">16:9 가로</button>
+                  <button type="button" class="pill" data-group="aspect" data-value="9:16">9:16 세로</button>
+                  <button type="button" class="pill" data-group="aspect" data-value="1:1">1:1 정사각</button>
+                </div>
+                <span id="aspect-note" class="field-note" hidden>📷 사진을 첨부하면 사진 비율 그대로 만들어요</span>
+              </div>
+            </div>
+
+            <div id="cost-box" class="cost-box" role="status" aria-live="polite">
+              <div class="cost-main">
+                <span class="cost-label">예상 비용</span>
+                <strong id="cost-value" class="cost-value">$0.10</strong>
+              </div>
+              <p id="cost-detail" class="cost-detail"></p>
+              <p class="cost-note">xAI 공식 단가 기준 예상 금액입니다. 사진을 첨부하면 이미지 입력 비용(1.5 · 1.5 Lite $0.01/장, Video $0.002/장)이 더해지고, 실제 과금은 생성이 끝날 때 xAI가 계산한 금액으로 확정됩니다. 15초까지 만들 수 있고, 완성된 영상은 아래 “➕ 이어서 연장”으로 더 붙일 수 있어요.</p>
+            </div>
+
+            <button id="gen-btn" class="btn btn-primary gen-btn" type="submit">🎬 영상 생성 · 약 $0.10</button>
+            <p id="gen-error" class="form-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <!-- ─────────────────────────── 진행·결과 카드 ─────────────────────────── -->
+        <section id="status-card" class="card status-card" aria-labelledby="status-title" hidden>
+          <div class="card-head">
+            <h2 id="status-title" class="card-title">⏳ 생성 중</h2>
+            <span id="status-badge" class="status-badge is-pending">대기 중</span>
+          </div>
+          <p id="status-prompt" class="status-prompt"></p>
+          <div class="progress" aria-hidden="true"><div id="progress-bar" class="progress-bar"></div></div>
+          <p id="status-text" class="status-text" role="status" aria-live="polite"></p>
+
+          <div id="result-video-wrap" class="video-wrap" hidden>
+            <video id="result-video" class="result-video" controls playsinline preload="metadata"></video>
+            <div class="result-links">
+              <a id="result-open" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer">↗ 새 탭에서 열기</a>
+              <a id="result-download" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer" download>⬇ 다운로드</a>
+            </div>
+            <p class="cost-note">영상 링크는 xAI가 제공하는 임시 주소예요. 오래 두면 만료될 수 있으니 필요하면 바로 저장해 두세요.</p>
+
+            <!-- ➕ 이어서 연장 -->
+            <div id="extend-panel" class="extend-panel" hidden>
+              <div class="extend-head">
+                <strong class="extend-title">➕ 이어서 연장</strong>
+                <span class="extend-sub">이 영상의 마지막 장면에서 이어지는 뒷부분을 더해 하나로 합쳐요</span>
+              </div>
+              <div id="extend-blocked" class="notice notice-warn" hidden></div>
+              <div id="extend-form-wrap" class="extend-form">
+                <div class="field">
+                  <div class="field-label-row">
+                    <label class="field-label" for="extend-prompt">이어질 장면</label>
+                    <span id="extend-prompt-count" class="muted">0 / 2000</span>
+                  </div>
+                  <textarea id="extend-prompt" class="prompt-input" rows="3" maxlength="2000" placeholder="예: 카메라가 천천히 뒤로 빠지며 노을 지는 해변이 드러난다"></textarea>
+                </div>
+                <div class="field" role="group" aria-label="더할 길이">
+                  <span class="field-label">더할 길이 (뒷부분만)</span>
+                  <div id="extend-duration-pills" class="pill-row">
+                    <button type="button" class="pill" data-extend-duration="5">+5초</button>
+                    <button type="button" class="pill" data-extend-duration="6">+6초</button>
+                    <button type="button" class="pill" data-extend-duration="10">+10초</button>
+                  </div>
+                </div>
+                <div class="cost-box extend-cost" role="status" aria-live="polite">
+                  <div class="cost-main">
+                    <span class="cost-label">예상 비용</span>
+                    <strong id="extend-cost-value" class="cost-value">약 $0.30</strong>
+                  </div>
+                  <p id="extend-cost-detail" class="cost-detail"></p>
+                  <p class="cost-note">xAI 영상 연장은 grok-imagine-video 모델만 지원해요. 더한 길이만큼 출력 요금(원본 해상도 그대로: 480p 초 $0.05 · 720p 초 $0.07)과 원본 영상 입력(초 $0.01)이 붙고, 원본 비율·해상도를 따라요(최대 720p). 연장 요금은 xAI가 한시 할인가로 안내 중이라 바뀔 수 있어요.</p>
+                </div>
+                <button id="extend-btn" class="btn btn-primary extend-btn" type="button">➕ 이어서 연장 · 약 $0.30</button>
+                <p id="extend-error" class="form-error" role="alert" hidden></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ─────────────────────────── 최근 생성 목록 ─────────────────────────── -->
+        <section class="card recent-card" aria-labelledby="recent-title">
+          <div class="card-head">
+            <h2 id="recent-title" class="card-title">🗂 최근 생성</h2>
+            <span id="recent-count" class="count">0개</span>
+          </div>
+          <div id="recent-list" class="recent-list"></div>
+          <p id="recent-empty" class="empty-inline">아직 만든 영상이 없습니다. 위에서 프롬프트를 적고 첫 영상을 만들어 보세요.</p>
+        </section>
+      </div>
+
+      <!-- ═══════════════════════════ 사진 수정 ═══════════════════════════ -->
+      <div id="edit-panel" class="mode-panel" role="tabpanel" aria-labelledby="tab-edit" hidden>
+        <!-- ───────────────────────── 사진 수정 카드 ───────────────────────── -->
+        <section class="card studio-card edit-card" aria-labelledby="edit-title">
+          <div class="card-head">
+            <h2 id="edit-title" class="card-title">🖼️ 사진 고쳐 만들기</h2>
+            <a class="console-link" href="https://console.x.ai/team/9dd8bd5b-59e7-4067-8d08-3b123c6a0056" target="_blank" rel="noopener noreferrer">xAI 콘솔 잔액 확인 ↗</a>
+          </div>
+
+          <form id="edit-form" class="gen-form" autocomplete="off" novalidate>
+            <div class="field">
+              <div class="field-label-row">
+                <label class="field-label" id="edit-photo-label" for="edit-photo-input">사진 올리기</label>
+                <span class="field-optional">최대 5장 · 1번은 고칠 원본, 2번부터는 참고</span>
+              </div>
+              <div id="edit-photo-drop" class="photo-drop edit-photo-drop" role="button" tabindex="0" aria-labelledby="edit-photo-label" aria-describedby="edit-photo-help">
+                <input id="edit-photo-input" class="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                <div id="edit-photo-empty" class="photo-empty">
+                  <span class="photo-empty-icon" aria-hidden="true">🖼️</span>
+                  <span class="photo-empty-main">눌러서 사진 고르기 (여러 장 한 번에) · 데스크톱은 끌어다 놓기</span>
+                  <span id="edit-photo-help" class="photo-empty-sub">JPG · PNG · WebP · 큰 사진은 긴 변 1280px · JPEG로 자동 축소해요</span>
+                </div>
+                <div id="edit-photo-list" class="edit-photo-list" hidden></div>
+              </div>
+              <button id="edit-photo-add" class="btn btn-ghost btn-sm edit-photo-add" type="button" hidden>＋ 사진 더 추가 <span id="edit-photo-count" class="muted">0 / 5</span></button>
+              <p id="edit-photo-error" class="form-error" role="alert" hidden></p>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label class="field-label" for="edit-prompt">어떻게 수정할지 적어 주세요</label>
+                <span class="field-optional">필수</span>
+              </div>
+              <textarea id="edit-prompt" class="prompt-input" rows="3" maxlength="2000" placeholder="사진을 올리면 여기에 어떻게 수정할지 적어 주세요"></textarea>
+              <div class="field-foot">
+                <span id="edit-prompt-hint" class="muted prompt-hint">바꿀 부분을 먼저 적고, 유지할 것은 뒤에 붙이면 잘 돼요</span>
+                <span id="edit-prompt-count" class="muted">0 / 2000</span>
+              </div>
+            </div>
+
+            <fieldset class="field">
+              <legend class="field-label">모델</legend>
+              <div id="edit-model-list" class="model-list" role="radiogroup" aria-label="이미지 모델 선택"></div>
+            </fieldset>
+
+            <div id="edit-cost-box" class="cost-box" role="status" aria-live="polite">
+              <div class="cost-main">
+                <span class="cost-label">예상 비용</span>
+                <strong id="edit-cost-value" class="cost-value">약 $0.022</strong>
+              </div>
+              <p id="edit-cost-detail" class="cost-detail"></p>
+              <p class="cost-note">xAI 공식 단가 기준 예상 금액입니다. 편집은 입력 사진 1장마다 + 출력 이미지 1장이 함께 과금되고, 실제 과금은 응답이 돌려준 금액으로 확정됩니다. 참고 사진(2번부터)도 입력 1장으로 계산돼요.</p>
+            </div>
+
+            <button id="edit-btn" class="btn btn-primary gen-btn" type="submit">🖼️ 사진 수정 · 약 $0.022</button>
+            <p id="edit-error" class="form-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <!-- ─────────────────────────── 편집 결과 카드 ─────────────────────────── -->
+        <section id="edit-result-card" class="card status-card" aria-labelledby="edit-result-title" hidden>
+          <div class="card-head">
+            <h2 id="edit-result-title" class="card-title">🖼️ 편집 결과</h2>
+            <span id="edit-result-badge" class="status-badge is-pending">수정 중</span>
+          </div>
+          <p id="edit-result-prompt" class="status-prompt"></p>
+
+          <div id="edit-result-pending" class="edit-pending" hidden>
+            <div class="progress" aria-hidden="true"><div class="progress-bar is-indeterminate" style="width:30%"></div></div>
+            <p class="status-text">xAI가 사진을 수정하는 중이에요… 보통 5~30초 걸려요.</p>
+          </div>
+
+          <div id="edit-result-done" class="edit-result" hidden>
+            <div class="before-after">
+              <figure class="ba-figure">
+                <img id="edit-before-img" class="ba-img" alt="수정 전 원본 사진">
+                <figcaption class="ba-caption">Before · 1번 원본</figcaption>
+              </figure>
+              <figure class="ba-figure">
+                <img id="edit-after-img" class="ba-img" alt="수정 후 결과 사진">
+                <figcaption class="ba-caption">After · 수정본</figcaption>
+              </figure>
+            </div>
+            <div class="result-links">
+              <a id="edit-result-open" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer">↗ 새 탭에서 열기</a>
+              <a id="edit-result-download" class="btn btn-soft btn-sm" href="#" download>⬇ 다운로드</a>
+            </div>
+            <button id="edit-to-video" class="btn btn-primary edit-to-video" type="button">🎬 이 사진으로 영상 만들기</button>
+            <p id="edit-to-video-note" class="cost-note" hidden></p>
+            <p id="edit-result-meta" class="status-text"></p>
+            <p id="edit-revised" class="cost-note" hidden></p>
+            <p class="cost-note">편집 이미지는 이 브라우저 탭에만 잠시 보관돼요(새로 고치면 목록에는 명령 기록만 남아요). 다시 쓰거나 영상으로 만들려면 지금 저장해 두세요.</p>
+          </div>
+
+          <p id="edit-result-error" class="form-error" role="alert" hidden></p>
+        </section>
+
+        <!-- ─────────────────────────── 최근 사진 수정 ─────────────────────────── -->
+        <section class="card recent-card" aria-labelledby="edit-recent-title">
+          <div class="card-head">
+            <h2 id="edit-recent-title" class="card-title">🗂 최근 사진 수정</h2>
+            <span id="edit-recent-count" class="count">0개</span>
+          </div>
+          <div id="edit-recent-list" class="recent-list"></div>
+          <p id="edit-recent-empty" class="empty-inline">아직 수정한 사진이 없습니다. 위에서 사진을 올리고 어떻게 바꿀지 글로 적어 보세요.</p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="foot">
+      영상 생성·사진 수정 비용은 xAI API 계정에서 차감됩니다. API 키는 이 페이지가 아니라 중계 서버에만 보관됩니다.
+      최근 기록은 이 브라우저(localStorage)에만 남고, 사진과 편집 이미지는 저장하지 않습니다.
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="app.js?v=3"></script>
+</body>
+</html>
