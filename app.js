@@ -1147,6 +1147,8 @@
     }
     if (photoDrop) {
       photoDrop.addEventListener('click', function (e) {
+        // input.click() 이벤트가 버블링돼 다시 호출되는 것을 막는다
+        if (e.target === photoInput) return;
         if (e.target && e.target.closest && e.target.closest('#photo-remove')) return;
         if (photoInput) photoInput.click();
       });
