@@ -205,8 +205,56 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 }
 .prompt-input::placeholder { color: var(--ink-muted); }
 .prompt-input:focus { border-color: var(--accent); }
-.field-foot { display: flex; justify-content: flex-end; }
+.field-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .muted { font-size: 12px; color: var(--ink-muted); }
+.prompt-hint { line-height: 1.45; }
+.field-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.field-optional {
+  font-size: 11.5px; font-weight: 600; color: var(--accent);
+  background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+}
+.field-note { font-size: 11.5px; color: var(--amber); line-height: 1.45; }
+
+/* ─────────────────────────────────────────── 사진 첨부 (Image-to-Video) */
+.photo-drop {
+  position: relative; border: 1.5px dashed var(--border-strong); border-radius: 14px;
+  background: var(--surface-2); padding: 14px 12px; min-height: 84px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: border-color 0.12s ease, background-color 0.12s ease;
+  outline: none;
+}
+.photo-drop:hover, .photo-drop:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.photo-drop:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
+.photo-drop.is-dragover { border-color: var(--accent); background: var(--accent-soft); }
+.photo-drop.has-photo { border-style: solid; border-color: var(--border); background: var(--surface); padding: 10px; cursor: pointer; }
+.photo-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; }
+.photo-empty-icon { font-size: 24px; line-height: 1.1; }
+.photo-empty-main { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.photo-empty-sub { font-size: 11.5px; color: var(--ink-muted); line-height: 1.45; }
+.photo-preview { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
+.photo-thumb {
+  width: 68px; height: 68px; flex: 0 0 68px; object-fit: cover;
+  border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+}
+.photo-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.photo-name {
+  font-size: 13px; font-weight: 700; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.photo-meta { font-size: 11.5px; color: var(--ink-muted); line-height: 1.4; word-break: break-word; }
+.photo-note { font-size: 11.5px; color: var(--ink-2); line-height: 1.4; }
+.photo-remove {
+  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-muted);
+  font-size: 18px; line-height: 1; font-weight: 700; display: grid; place-items: center; padding: 0;
+}
+.photo-remove:hover { color: var(--rose); border-color: var(--rose); background: var(--rose-soft); }
+.pill.is-overridden { opacity: 0.45; cursor: not-allowed; }
+.photo-badge {
+  display: inline-flex; align-items: center;
+  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: var(--accent-soft); color: var(--accent);
+}
 
 .model-list { display: flex; flex-direction: column; gap: 8px; }
 .model-option {

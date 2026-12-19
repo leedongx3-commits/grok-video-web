@@ -11,6 +11,9 @@ GitHub Pages(정적 프런트엔드) + 비공개 중계 서버 `ai-office-relay`
 
 - **Google 로그인 게이트** — `ai-office-relay` 의 `POST /api/auth/google` 로 ID 토큰을 확인하고 24시간 세션 토큰을 발급받습니다. 세션은 `sessionStorage` 에만 보관합니다.
 - **영상 생성 폼** — 프롬프트, 모델(3종), 길이(5초/10초), 해상도(480p/720p), 화면비(16:9 · 9:16 · 1:1)
+- **사진 첨부 (Image-to-Video, 선택)** — 생성 카드 안의 "사진 첨부" 칸에 탭해서 고르거나(모바일) 끌어다 놓기(데스크톱). `JPG · PNG · WebP` 지원, 썸네일·크기·해상도 미리보기와 × 해제 버튼, 큰 사진은 브라우저 `<canvas>`에서 최대 긴 변 1280px · JPEG 품질 0.85로 자동 축소(서버에 `image_data_url` 로 전달, 5MB 상한).
+  - 사진을 첨부하면 xAI 문서상 프롬프트는 선택(비워 두면 사진만으로 생성), 화면비 선택은 무시되고 사진 비율 그대로 출력됩니다.
+  - 사진은 생성 요청에만 쓰이고 `localStorage` 에는 저장하지 않으며, 최근 생성 목록에는 `📷 사진 첨부` 배지와 `사진 비율` 표시만 남습니다.
 - **예상 비용 표시** — xAI 공식 단가 기준(2026-12 docs.x.ai):
   | 모델 | 480p | 720p |
   | --- | --- | --- |
@@ -18,6 +21,7 @@ GitHub Pages(정적 프런트엔드) + 비공개 중계 서버 `ai-office-relay`
   | `grok-imagine-video` | $0.05/초 | $0.07/초 |
   | `grok-imagine-video-1.5` | $0.08/초 | $0.14/초 |
   - 예: 1.5-lite · 480p · 10초 = 약 $0.20
+  - 사진 첨부 시 이미지 입력 비용 추가: 1.5-lite · 1.5 $0.01/장, Video $0.002/장 (예: 1.5-lite · 480p · 5초 + 사진 = 약 $0.11)
   - 실제 과금은 생성이 끝날 때 xAI 응답의 `usage.cost_in_usd_ticks` 기준 금액을 표시합니다.
 - **상태 폴링** — 5초 간격으로 `GET /api/grok-video/status/{request_id}` 를 조회해 진행률·완료·실패·만료를 보여 줍니다.
 - **결과** — 완료 시 `<video controls playsinline>` + 새 탭에서 열기 / 다운로드 링크 (xAI 영상 URL 은 임시 주소)
@@ -37,7 +41,7 @@ styles.css   모바일 우선, 라이트/다크 모드
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| POST | `/api/grok-video/generate` | `{prompt, model, duration, resolution, aspect_ratio}` → `{request_id, ...}` |
+| POST | `/api/grok-video/generate` | `{prompt, model, duration, resolution, aspect_ratio, image_data_url?}` → `{request_id, has_image, aspect_ratio, ...}` · `image_data_url` = `data:image/(jpeg|png|webp);base64,...` |
 | GET | `/api/grok-video/status/{request_id}` | 정리된 `status`(pending/done/failed/expired), `video_url`, `cost_usd`, `error` |
 
 ## 보안 메모

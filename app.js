@@ -29,6 +29,19 @@
     'grok-imagine-video-1.5': { '480p': 0.08, '720p': 0.14, '1080p': 0.25 }
   };
 
+  // 사진 첨부(Image-to-Video) 설정
+  var PHOTO_MAX_LONG_SIDE = 1280;
+  var PHOTO_JPEG_QUALITY = 0.85;
+  var PHOTO_MAX_SOURCE_BYTES = 25 * 1024 * 1024; // 원본 파일 상한 (메모리 보호)
+  var PHOTO_MAX_OUTPUT_BYTES = 5 * 1024 * 1024;  // 서버(grok_video.MAX_IMAGE_BYTES)와 동일
+  var PHOTO_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  // xAI 공식 단가: 이미지 입력 비용 (USD / 장, 2026-12 docs.grok.com)
+  var IMAGE_PRICE = {
+    'grok-imagine-video-1.5-lite': 0.01,
+    'grok-imagine-video': 0.002,
+    'grok-imagine-video-1.5': 0.01
+  };
+
   var MODELS = [
     {
       id: 'grok-imagine-video-1.5-lite',
@@ -71,7 +84,9 @@
     googleTimer: 0,
     toastTimer: 0,
     elapsedTimer: 0,
-    submitting: false
+    submitting: false,
+    photo: null,
+    photoDragDepth: 0
   };
 
   // ──────────────────────────────────────────────────────────────── 작은 도구
@@ -101,6 +116,31 @@
     var n = Number(usd);
     if (!isFinite(n)) return '-';
     return '$' + n.toFixed(2);
+  }
+
+  function moneyFine(usd) {
+    var n = Number(usd);
+    if (!isFinite(n)) return '-';
+    if (n > 0 && n < 0.01) return '$' + n.toFixed(3);
+    return '$' + n.toFixed(2);
+  }
+
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(n >= 10 * 1024 * 1024 ? 0 : 1) + 'MB';
+    if (n >= 1024) return Math.round(n / 1024) + 'KB';
+    return n + 'B';
+  }
+
+  function dataUrlBytes(dataUrl) {
+    var s = String(dataUrl || '');
+    var i = s.indexOf(',');
+    if (i < 0) return 0;
+    var b64 = s.slice(i + 1);
+    var pad = 0;
+    if (b64.slice(-1) === '=') pad += 1;
+    if (b64.slice(-2, -1) === '=') pad += 1;
+    return Math.floor(b64.length * 3 / 4) - pad;
   }
 
   function isPlaceholder(value) {
@@ -242,16 +282,26 @@
     return Number(table[state.resolution]) || 0;
   }
 
+  function currentImageCost() {
+    if (!state.photo) return 0;
+    var extra = Number(IMAGE_PRICE[state.model]);
+    return isFinite(extra) ? extra : 0;
+  }
+
   function currentCost() {
-    return currentRate() * Number(state.duration);
+    return currentRate() * Number(state.duration) + currentImageCost();
   }
 
   function updateCost() {
     var rate = currentRate();
-    var cost = currentCost();
+    var base = rate * Number(state.duration);
+    var img = currentImageCost();
+    var cost = base + img;
     $('cost-value').textContent = '약 ' + money(cost);
-    $('cost-detail').textContent = state.model + ' · ' + state.resolution + ' · ' + state.duration + '초 → ' +
-      money(rate) + '/초 × ' + state.duration + '초 = ' + money(cost);
+    var detail = state.model + ' · ' + state.resolution + ' · ' + state.duration + '초 → ' +
+      money(rate) + '/초 × ' + state.duration + '초 = ' + money(base);
+    if (state.photo) detail += ' + 사진 입력 ' + moneyFine(img);
+    $('cost-detail').textContent = detail;
     $('gen-btn').textContent = '🎬 영상 생성 · 약 ' + money(cost);
   }
 
@@ -290,6 +340,177 @@
       p.classList.toggle('is-active', on);
       p.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+  }
+
+  // ─────────────────────────────────────────────── 사진 첨부 (Image-to-Video)
+  function showPhotoError(text) {
+    var errEl = $('photo-error');
+    if (!errEl) return;
+    errEl.textContent = text;
+    errEl.hidden = false;
+  }
+
+  function clearPhotoError() {
+    var errEl = $('photo-error');
+    if (errEl) errEl.hidden = true;
+  }
+
+  function renderPhoto() {
+    var photo = state.photo;
+    var drop = $('photo-drop');
+    var empty = $('photo-empty');
+    var preview = $('photo-preview');
+    var thumb = $('photo-thumb');
+    var input = $('photo-input');
+    var promptHint = $('prompt-hint');
+    var promptEl = $('prompt');
+    var optionalTag = $('prompt-optional');
+    var aspectNote = $('aspect-note');
+    var aspectPills = document.querySelectorAll('#aspect-pills .pill');
+
+    if (photo) {
+      drop.classList.add('has-photo');
+      empty.hidden = true;
+      preview.hidden = false;
+      if (thumb.getAttribute('src') !== photo.dataUrl) thumb.setAttribute('src', photo.dataUrl);
+      $('photo-name').textContent = photo.name;
+      var resized = photo.width !== photo.origWidth || photo.height !== photo.origHeight;
+      var meta = photo.width + '×' + photo.height + ' · ' + fmtBytes(photo.outBytes);
+      if (resized) meta += ' (원본 ' + photo.origWidth + '×' + photo.origHeight + ' · ' + fmtBytes(photo.origBytes) + '에서 축소)';
+      else meta += ' (원본 ' + fmtBytes(photo.origBytes) + ')';
+      $('photo-meta').textContent = meta;
+      if (input) input.setAttribute('aria-label', '다른 사진으로 바꾸기');
+    } else {
+      drop.classList.remove('has-photo', 'is-dragover');
+      empty.hidden = false;
+      preview.hidden = true;
+      if (thumb.getAttribute('src')) thumb.removeAttribute('src');
+      if (input) input.setAttribute('aria-label', '사진 고르기');
+    }
+
+    if (promptHint) {
+      promptHint.textContent = photo
+        ? '사진에서 어떤 움직임을 만들지 적어 주세요 — 비워 두면 사진만으로 자연스럽게 움직여요'
+        : '영상으로 만들 장면·움직임을 적어 주세요 (사진을 첨부하면 비워 두어도 돼요)';
+    }
+    if (promptEl) {
+      promptEl.placeholder = photo
+        ? '예: 사진 속 인물이 천천히 뒤돌아 미소 짓고, 카메라가 부드럽게 다가간다'
+        : '예: 새벽 안개가 낀 호수 위로 해가 떠오르고, 카메라가 천천히 뒤로 빠진다';
+    }
+    if (optionalTag) optionalTag.hidden = !photo;
+    if (aspectNote) aspectNote.hidden = !photo;
+    Array.prototype.forEach.call(aspectPills, function (pill) {
+      if (photo) {
+        pill.classList.add('is-overridden');
+        pill.setAttribute('aria-disabled', 'true');
+      } else {
+        pill.classList.remove('is-overridden');
+        pill.removeAttribute('aria-disabled');
+      }
+    });
+  }
+
+  function clearPhoto() {
+    state.photo = null;
+    var input = $('photo-input');
+    if (input) input.value = '';
+    clearPhotoError();
+    renderPhoto();
+    updateCost();
+  }
+
+  function compressPhoto(img, file) {
+    var origW = img.naturalWidth || img.width;
+    var origH = img.naturalHeight || img.height;
+    if (!origW || !origH) {
+      showPhotoError('사진 크기를 읽지 못했어요. 다른 사진을 골라 주세요.');
+      return;
+    }
+    var scale = Math.min(1, PHOTO_MAX_LONG_SIDE / Math.max(origW, origH));
+    var w = Math.max(1, Math.round(origW * scale));
+    var h = Math.max(1, Math.round(origH * scale));
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) {
+      showPhotoError('이 브라우저에서는 사진을 줄이지 못해요. 다른 브라우저에서 시도해 주세요.');
+      return;
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    var quality = PHOTO_JPEG_QUALITY;
+    var dataUrl = canvas.toDataURL('image/jpeg', quality);
+    var tries = 0;
+    while (dataUrlBytes(dataUrl) > PHOTO_MAX_OUTPUT_BYTES && tries < 5) {
+      tries += 1;
+      quality = Math.max(0.45, quality - 0.12);
+      w = Math.max(1, Math.round(w * 0.85));
+      h = Math.max(1, Math.round(h * 0.85));
+      canvas.width = w;
+      canvas.height = h;
+      ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      dataUrl = canvas.toDataURL('image/jpeg', quality);
+    }
+    if (dataUrlBytes(dataUrl) > PHOTO_MAX_OUTPUT_BYTES) {
+      showPhotoError('사진을 5MB 이하로 줄이지 못했어요. 더 작은 사진을 골라 주세요.');
+      return;
+    }
+    state.photo = {
+      dataUrl: dataUrl,
+      width: w,
+      height: h,
+      outBytes: dataUrlBytes(dataUrl),
+      origWidth: origW,
+      origHeight: origH,
+      origBytes: file.size,
+      name: file.name || '사진'
+    };
+    renderPhoto();
+    updateCost();
+  }
+
+  function readPhotoFile(file) {
+    if (!file) return;
+    clearPhotoError();
+    var type = String(file.type || '').toLowerCase();
+    var name = String(file.name || '');
+    if (type === 'image/heic' || type === 'image/heif' || /\.(heic|heif)$/i.test(name)) {
+      showPhotoError('HEIC 사진은 브라우저에서 열 수 없어요. 사진 앱에서 JPEG로 내보내거나, 아이폰 설정 → 카메라 → 포맷을 "높은 호환성"으로 바꾼 뒤 다시 골라 주세요.');
+      return;
+    }
+    if (PHOTO_TYPES.indexOf(type) < 0) {
+      showPhotoError('JPG · PNG · WebP 사진만 첨부할 수 있어요.');
+      return;
+    }
+    if (file.size > PHOTO_MAX_SOURCE_BYTES) {
+      showPhotoError('원본 사진이 너무 커요 (' + fmtBytes(file.size) + '). 25MB 이하 사진을 골라 주세요.');
+      return;
+    }
+    var objectUrl;
+    try {
+      objectUrl = URL.createObjectURL(file);
+    } catch (err) {
+      showPhotoError('사진을 읽지 못했어요. 다른 사진을 골라 주세요.');
+      return;
+    }
+    var img = new Image();
+    img.onload = function () {
+      try { URL.revokeObjectURL(objectUrl); } catch (err) { /* noop */ }
+      compressPhoto(img, file);
+    };
+    img.onerror = function () {
+      try { URL.revokeObjectURL(objectUrl); } catch (err) { /* noop */ }
+      showPhotoError('사진을 불러오지 못했어요. 손상되지 않은 JPG · PNG · WebP 사진을 골라 주세요.');
+    };
+    img.src = objectUrl;
   }
 
   // ───────────────────────────────────────────────────── 진행 상태 · 결과
@@ -332,7 +553,8 @@
     else if (status === 'expired') title.textContent = '⌛ 결과 만료';
     else title.textContent = '⚠️ 생성 실패';
 
-    $('status-prompt').textContent = '“' + truncate(item.prompt, 160) + '”';
+    var promptLabel = item.prompt || (item.hasImage ? '사진만으로 만들기' : '');
+    $('status-prompt').textContent = (item.hasImage ? '📷 ' : '') + '“' + truncate(promptLabel, 160) + '”';
 
     var bar = $('progress-bar');
     var progress = typeof item.progress === 'number' ? item.progress : null;
@@ -437,9 +659,11 @@
       var head = el('span', 'recent-head');
       var badge = el('span', 'status-badge is-' + (item.status || 'pending'), STATUS_LABEL[item.status] || item.status || '생성 중');
       head.appendChild(badge);
-      head.appendChild(el('span', 'recent-meta', item.model + ' · ' + item.resolution + ' · ' + item.duration + '초 · ' + item.aspectRatio));
+      if (item.hasImage) head.appendChild(el('span', 'photo-badge', '📷 사진 첨부'));
+      var aspectLabel = item.aspectRatio === 'auto' ? '사진 비율' : item.aspectRatio;
+      head.appendChild(el('span', 'recent-meta', item.model + ' · ' + item.resolution + ' · ' + item.duration + '초 · ' + aspectLabel));
       main.appendChild(head);
-      main.appendChild(el('span', 'recent-prompt', item.prompt));
+      main.appendChild(el('span', 'recent-prompt', (item.hasImage ? '📷 ' : '') + (item.prompt || (item.hasImage ? '사진만으로 만들기' : ''))));
       var footText = fmtDateTime(item.createdAt);
       if (item.status === 'done' && item.costUsd !== null && item.costUsd !== undefined) footText += ' · 실제 ' + money(item.costUsd);
       if (item.status === 'pending') {
@@ -596,8 +820,8 @@
     var prompt = String(promptEl.value || '').trim();
     var errEl = $('gen-error');
     errEl.hidden = true;
-    if (!prompt) {
-      errEl.textContent = '프롬프트를 먼저 적어 주세요.';
+    if (!prompt && !state.photo) {
+      errEl.textContent = '프롬프트를 적거나 사진을 첨부해 주세요.';
       errEl.hidden = false;
       promptEl.focus();
       return;
@@ -608,6 +832,7 @@
       return;
     }
 
+    var hadPhoto = !!state.photo;
     var payload = {
       prompt: prompt,
       model: state.model,
@@ -615,6 +840,7 @@
       resolution: state.resolution,
       aspect_ratio: state.aspect
     };
+    if (hadPhoto) payload.image_data_url = state.photo.dataUrl;
 
     state.submitting = true;
     var btn = $('gen-btn');
@@ -635,10 +861,11 @@
         id: genId('gv'),
         requestId: String(res.request_id),
         prompt: prompt,
+        hasImage: hadPhoto || res.has_image === true,
         model: res.model || payload.model,
         duration: res.duration || payload.duration,
         resolution: res.resolution || payload.resolution,
-        aspectRatio: res.aspect_ratio || payload.aspect_ratio,
+        aspectRatio: res.aspect_ratio || (hadPhoto ? 'auto' : payload.aspect_ratio),
         status: 'pending',
         progress: 0,
         videoUrl: null,
@@ -658,6 +885,7 @@
       saveRecent();
       promptEl.value = '';
       updatePromptCount();
+      if (hadPhoto) clearPhoto();
       renderRecent();
       renderStatusCard();
       $('status-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -856,6 +1084,7 @@
     if (state.recent.length && !state.activeId) state.activeId = state.recent[0].id;
     renderModelList();
     syncPills();
+    renderPhoto();
     updateCost();
     updatePromptCount();
     renderRecent();
@@ -874,6 +1103,7 @@
     state.session = null;
     state.submitting = false;
     state.activeId = null;
+    clearPhoto();
     clearSessionStorage();
     $('google-button').textContent = '';
     $('gate-retry').hidden = true;
@@ -906,10 +1136,80 @@
     $('gen-form').addEventListener('submit', submitGenerate);
     $('prompt').addEventListener('input', updatePromptCount);
 
+    var photoInput = $('photo-input');
+    var photoDrop = $('photo-drop');
+    if (photoInput) {
+      photoInput.addEventListener('change', function () {
+        var file = photoInput.files && photoInput.files[0];
+        photoInput.value = '';
+        readPhotoFile(file);
+      });
+    }
+    if (photoDrop) {
+      photoDrop.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('#photo-remove')) return;
+        if (photoInput) photoInput.click();
+      });
+      photoDrop.addEventListener('keydown', function (e) {
+        if (e.target !== photoDrop) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (photoInput) photoInput.click();
+        }
+      });
+      photoDrop.addEventListener('dragenter', function (e) {
+        e.preventDefault();
+        state.photoDragDepth += 1;
+        photoDrop.classList.add('is-dragover');
+      });
+      photoDrop.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        photoDrop.classList.add('is-dragover');
+      });
+      photoDrop.addEventListener('dragleave', function () {
+        state.photoDragDepth = Math.max(0, state.photoDragDepth - 1);
+        if (state.photoDragDepth === 0) photoDrop.classList.remove('is-dragover');
+      });
+      photoDrop.addEventListener('drop', function (e) {
+        e.preventDefault();
+        state.photoDragDepth = 0;
+        photoDrop.classList.remove('is-dragover');
+        var files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length) readPhotoFile(files[0]);
+      });
+    }
+    var photoRemove = $('photo-remove');
+    if (photoRemove) {
+      photoRemove.addEventListener('click', function (e) {
+        e.stopPropagation();
+        clearPhoto();
+        showToast('사진 첨부를 해제했어요.');
+        if (photoDrop) photoDrop.focus();
+      });
+    }
+    // 사진을 카드 밖에 떨어뜨렸을 때 브라우저가 이미지 파일을 열어 버리지 않게 막는다
+    document.addEventListener('dragover', function (e) {
+      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) {
+        e.preventDefault();
+      }
+    });
+    document.addEventListener('drop', function (e) {
+      if (photoDrop && e.target && photoDrop.contains && photoDrop.contains(e.target)) return;
+      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) {
+        e.preventDefault();
+        showToast('사진은 위의 "사진 첨부" 칸에 끌어다 놓아 주세요.');
+      }
+    });
+
     Array.prototype.forEach.call(document.querySelectorAll('.pill[data-group]'), function (p) {
       p.addEventListener('click', function () {
         var group = p.getAttribute('data-group');
         var value = p.getAttribute('data-value');
+        if (group === 'aspect' && state.photo) {
+          showToast('사진을 첨부하면 사진 비율 그대로 만들어요.');
+          return;
+        }
         if (group === 'duration') state.duration = Number(value) || 5;
         else if (group === 'resolution') state.resolution = value;
         else if (group === 'aspect') state.aspect = value;

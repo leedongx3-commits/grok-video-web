@@ -9,7 +9,7 @@
   <meta name="description" content="Grok 영상 스튜디오 — Google 로그인 뒤에만 열리는 Grok 영상 생성 웹앱">
   <title>🎬 Grok 영상 스튜디오</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=1">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <!-- ───────────────────────────── 로그인 게이트 ───────────────────────────── -->
@@ -56,9 +56,40 @@
 
         <form id="gen-form" class="gen-form" autocomplete="off" novalidate>
           <div class="field">
-            <label class="field-label" for="prompt">프롬프트</label>
+            <div class="field-label-row">
+              <label class="field-label" for="prompt">프롬프트</label>
+              <span id="prompt-optional" class="field-optional" hidden>사진 첨부 시 선택</span>
+            </div>
             <textarea id="prompt" class="prompt-input" rows="4" maxlength="2000" placeholder="예: 새벽 안개가 낀 호수 위로 해가 떠오르고, 카메라가 천천히 뒤로 빠진다"></textarea>
-            <div class="field-foot"><span id="prompt-count" class="muted">0 / 2000</span></div>
+            <div class="field-foot">
+              <span id="prompt-hint" class="muted prompt-hint">영상으로 만들 장면·움직임을 적어 주세요 (사진을 첨부하면 비워 두어도 돼요)</span>
+              <span id="prompt-count" class="muted">0 / 2000</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label class="field-label" id="photo-label" for="photo-input">사진 첨부</label>
+              <span class="field-optional">선택 · 사진을 첫 장면으로 움직여요</span>
+            </div>
+            <div id="photo-drop" class="photo-drop" role="button" tabindex="0" aria-labelledby="photo-label" aria-describedby="photo-help">
+              <input id="photo-input" class="photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+              <div id="photo-empty" class="photo-empty">
+                <span class="photo-empty-icon" aria-hidden="true">🖼️</span>
+                <span class="photo-empty-main">눌러서 사진 고르기 · 데스크톱은 끌어다 놓기</span>
+                <span id="photo-help" class="photo-empty-sub">JPG · PNG · WebP · 큰 사진은 최대 1280px로 자동 축소해요</span>
+              </div>
+              <div id="photo-preview" class="photo-preview" hidden>
+                <img id="photo-thumb" class="photo-thumb" alt="첨부한 사진 미리보기">
+                <div class="photo-info">
+                  <strong id="photo-name" class="photo-name"></strong>
+                  <span id="photo-meta" class="photo-meta"></span>
+                  <span class="photo-note">이 사진을 첫 장면으로 움직이는 영상을 만듭니다.</span>
+                </div>
+                <button id="photo-remove" class="photo-remove" type="button" aria-label="사진 첨부 해제" title="첨부 해제">×</button>
+              </div>
+            </div>
+            <p id="photo-error" class="form-error" role="alert" hidden></p>
           </div>
 
           <fieldset class="field">
@@ -90,6 +121,7 @@
                 <button type="button" class="pill" data-group="aspect" data-value="9:16">9:16 세로</button>
                 <button type="button" class="pill" data-group="aspect" data-value="1:1">1:1 정사각</button>
               </div>
+              <span id="aspect-note" class="field-note" hidden>📷 사진을 첨부하면 사진 비율 그대로 만들어요</span>
             </div>
           </div>
 
@@ -99,7 +131,7 @@
               <strong id="cost-value" class="cost-value">$0.10</strong>
             </div>
             <p id="cost-detail" class="cost-detail"></p>
-            <p class="cost-note">xAI 공식 단가 기준 예상 금액입니다. 실제 과금은 생성이 끝날 때 xAI가 계산한 금액으로 확정됩니다.</p>
+            <p class="cost-note">xAI 공식 단가 기준 예상 금액입니다. 사진을 첨부하면 이미지 입력 비용(1.5 · 1.5 Lite $0.01/장, Video $0.002/장)이 더해지고, 실제 과금은 생성이 끝날 때 xAI가 계산한 금액으로 확정됩니다.</p>
           </div>
 
           <button id="gen-btn" class="btn btn-primary gen-btn" type="submit">🎬 영상 생성 · 약 $0.10</button>
@@ -150,6 +182,6 @@
 
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=1"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
