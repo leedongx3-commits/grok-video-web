@@ -176,12 +176,12 @@
     return '$' + n.toFixed(2);
   }
 
-  // 소소한 달러 금액을 소수 셋째 자리까지 보여 준다: 0.022 → "$0.022", 0.05 → "$0.05"
+  // 소소한 달러 금액을 소수 셋째 자리까지 보여 준다(최소 둘째 자리): 0.022 → "$0.022", 0.1 → "$0.10"
   function money3(usd) {
     var n = Number(usd);
     if (!isFinite(n)) return '-';
     var s = n.toFixed(3);
-    s = s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    s = s.replace(/(\.\d\d)0+$/, '$1');
     return '$' + s;
   }
 
@@ -728,7 +728,8 @@
     var n = state.editPhotos.length;
     if (n >= 2) {
       promptEl.placeholder = '예: 1번 사진의 인물은 그대로 두고, 2번 사진의 선글라스를 자연스럽게 씌워 줘';
-      if (hint) hint.textContent = '1번 사진을 고치고 2~' + n + '번 사진을 참고해 넣어요. “1번 사진”·“2번 사진”처럼 번호로 적으면 xAI가 알아듣는 <IMAGE_0>·<IMAGE_1> 형식으로 바꿔서 보내요.';
+      var range = n === 2 ? '2번 사진' : '2~' + n + '번 사진';
+      if (hint) hint.textContent = '1번 사진을 고치고 ' + range + '을 참고해 넣어요. “1번 사진”·“2번 사진”처럼 번호로 적으면 xAI가 알아듣는 <IMAGE_0>·<IMAGE_1> 형식으로 바꿔서 보내요.';
     } else if (n === 1) {
       promptEl.placeholder = '예: 배경을 노을 지는 해변으로 바꿔 줘 / 옷 색을 네이비로 변경해 줘';
       if (hint) hint.textContent = '바꿀 부분을 먼저 적고, 유지할 것은 뒤에 붙이면 잘 돼요 (예: “모자를 씌워 줘. 얼굴과 배경은 그대로”) · 사진을 더 올리면 2번부터는 참고 사진이 돼요';
@@ -833,7 +834,7 @@
     if (!host) return;
     host.textContent = '약 ' + money3(est.total);
     var detail = est.model.id + ' · 입력 ' + est.count + '장 × ' + money3(est.model.inputPrice) + ' + 출력 1장 ' + money3(est.model.outputPrice) + ' = ' + money3(est.total);
-    if (state.editPhotos.length > 1) detail += ' (2~' + state.editPhotos.length + '번 참고 사진 포함)';
+    if (state.editPhotos.length > 1) detail += ' (' + (state.editPhotos.length === 2 ? '2번 참고 사진' : '2~' + state.editPhotos.length + '번 참고 사진') + ' 포함)';
     $('edit-cost-detail').textContent = detail;
     var btn = $('edit-btn');
     if (btn && !state.editSubmitting) btn.textContent = '🖼️ 사진 수정 · 약 ' + money3(est.total);
