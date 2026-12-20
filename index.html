@@ -9,7 +9,7 @@
   <meta name="description" content="Grok 스튜디오 — Google 로그인 뒤에만 열리는 Grok 이미지 생성·연속 수정·영상 생성 웹앱">
   <title>✨ Grok 스튜디오</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <!-- ───────────────────────────── 로그인 게이트 ───────────────────────────── -->
@@ -138,8 +138,15 @@
                 <strong class="followup-title">🔁 이 결과 계속 수정</strong>
                 <span id="image-followup-sub" class="followup-sub">지금 보고 있는 이미지를 1번 · 원본으로 놓고 글로 이어서 고쳐요</span>
               </div>
+              <label class="toggle-row toggle-row-sm" id="image-anchor-row" for="image-anchor-toggle">
+                <input id="image-anchor-toggle" class="toggle-input" type="checkbox" checked>
+                <span class="toggle-text">
+                  <strong class="toggle-title">🧷 원본 기준 함께 참조 <span id="image-anchor-state" class="toggle-state">켜짐</span></strong>
+                  <span class="toggle-desc">1차 수정부터는 처음 만든 원본 이미지도 기준으로 함께 보내요 · 🔒 바탕 유지(시킨 부분만 변경)는 기본 켜짐</span>
+                </span>
+              </label>
               <div class="field">
-                <textarea id="image-followup-prompt" class="prompt-input followup-input" rows="2" maxlength="2000" placeholder="예: 배경을 밤으로 바꿔 줘 / 옷을 흰색으로"></textarea>
+                <textarea id="image-followup-prompt" class="prompt-input followup-input" rows="2" maxlength="2000" placeholder="예: 바지 색깔을 검정으로 바꿔줘 · 배경만 밤으로 바꿔줘"></textarea>
                 <div class="field-foot">
                   <span class="muted prompt-hint">다시 올리지 않아도 이어서 고칠 수 있어요 · 단계는 원본 → 1차 → 2차…로 쌓여요</span>
                   <span id="image-followup-count" class="muted">0 / 2000</span>
@@ -365,6 +372,17 @@
               <p id="edit-photo-error" class="form-error" role="alert" hidden></p>
             </div>
 
+            <!-- 🔒 1번 사진 바탕 유지 (기본 ON) -->
+            <div id="edit-preserve-box" class="preserve-box">
+              <label class="toggle-row" for="edit-preserve-toggle">
+                <input id="edit-preserve-toggle" class="toggle-input" type="checkbox" checked>
+                <span class="toggle-text">
+                  <strong class="toggle-title">🔒 1번 사진 바탕 유지 · 시킨 부분만 변경 <span id="edit-preserve-state" class="toggle-state">기본 켜짐</span></strong>
+                  <span class="toggle-desc">명령한 부분만 바꾸고 얼굴·옷차림·포즈·배경·구도·조명·비율은 1번 사진 그대로 유지해요. “바지 색깔을 검정으로”처럼 그 부분만 바뀌고, “비율을 줄여줘”처럼 조절만 시키면 요소를 없애지 않고 유지한 채 크기만 줄여요. (끄면 지시문만 그대로 보내요)</span>
+                </span>
+              </label>
+            </div>
+
             <div class="field">
               <div class="field-label-row">
                 <label class="field-label" for="edit-prompt">어떻게 수정할지 적어 주세요</label>
@@ -374,6 +392,11 @@
               <div class="field-foot">
                 <span id="edit-prompt-hint" class="muted prompt-hint">바꿀 부분을 먼저 적고, 유지할 것은 뒤에 붙이면 잘 돼요</span>
                 <span id="edit-prompt-count" class="muted">0 / 2000</span>
+              </div>
+              <div id="edit-prompt-examples" class="prompt-examples" aria-label="명령 예시">
+                <button type="button" class="example-chip" data-edit-example="바지 색깔을 검정색으로 바꿔줘">바지 색깔을 검정으로 바꿔줘</button>
+                <button type="button" class="example-chip" data-edit-example="배경에 있는 나무 비율만 조금 줄여줘">OOO 비율만 조금 줄여줘</button>
+                <button type="button" class="example-chip" data-edit-example="배경을 밤으로 바꿔줘">배경만 밤으로 바꿔줘</button>
               </div>
             </div>
 
@@ -410,7 +433,14 @@
           </div>
 
           <div id="edit-result-done" class="edit-result" hidden>
-            <div class="before-after">
+            <!-- 원본(1번) 보기: 단계 스트립에서 원본을 눌렀을 때 -->
+            <div id="edit-original-view" class="original-view" hidden>
+              <figure class="ba-figure">
+                <img id="edit-original-img" class="ba-img" alt="1번 원본 사진">
+                <figcaption id="edit-original-caption" class="ba-caption">원본 · 1번 사진 (바탕)</figcaption>
+              </figure>
+            </div>
+            <div id="edit-compare" class="before-after">
               <figure class="ba-figure">
                 <img id="edit-before-img" class="ba-img" alt="수정 전 사진">
                 <figcaption id="edit-before-caption" class="ba-caption">Before · 1번 원본</figcaption>
@@ -431,14 +461,27 @@
               <div id="edit-steps" class="step-strip" role="listbox" aria-label="수정 단계"></div>
             </div>
 
+            <!-- 수정 이력 (누적 변경 내용) -->
+            <div id="edit-history-wrap" class="steps-wrap edit-history-wrap" hidden>
+              <span class="steps-label">수정 이력 <span class="muted">· 원본(1번)에 지금까지 적용한 변경 내용</span></span>
+              <ol id="edit-history" class="edit-history"></ol>
+            </div>
+
             <!-- 🔁 이 결과 계속 수정 (인라인) -->
             <div id="edit-followup" class="followup-panel">
               <div class="followup-head">
-                <strong class="followup-title">🔁 이 결과 계속 수정</strong>
+                <strong id="edit-followup-title" class="followup-title">🔁 이 결과 계속 수정</strong>
                 <span id="edit-followup-sub" class="followup-sub">지금 결과 이미지를 1번 · 원본으로 놓고 글로 이어서 고쳐요</span>
               </div>
+              <label class="toggle-row toggle-row-sm" id="edit-anchor-row" for="edit-anchor-toggle">
+                <input id="edit-anchor-toggle" class="toggle-input" type="checkbox" checked>
+                <span class="toggle-text">
+                  <strong class="toggle-title">🧷 원본 1번 기준 함께 참조 <span id="edit-anchor-state" class="toggle-state">켜짐</span></strong>
+                  <span class="toggle-desc">직전 결과를 고치면서 1번 원본 사진도 기준 사진으로 함께 보내서 얼굴·정체성·구도가 흐트러지지 않게 해요 · 끄면 직전 결과 1장만 보내요(더 저렴)</span>
+                </span>
+              </label>
               <div class="field">
-                <textarea id="edit-followup-prompt" class="prompt-input followup-input" rows="2" maxlength="2000" placeholder="예: 배경을 밤으로 바꿔 줘 / 옷을 흰색으로"></textarea>
+                <textarea id="edit-followup-prompt" class="prompt-input followup-input" rows="2" maxlength="2000" placeholder="예: 바지 색깔을 검정으로 바꿔줘 · 나무 비율만 조금 줄여줘"></textarea>
                 <div class="field-foot">
                   <span class="muted prompt-hint">다시 올리지 않아도 이어서 고칠 수 있어요 · 단계는 원본 → 1차 → 2차…로 쌓여요</span>
                   <span id="edit-followup-count" class="muted">0 / 2000</span>
@@ -482,6 +525,6 @@
 
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
