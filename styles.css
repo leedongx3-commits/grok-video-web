@@ -581,3 +581,37 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .edit-history-step { flex: 0 0 auto; font-weight: 800; white-space: nowrap; }
 .edit-history-prompt { flex: 1; min-width: 0; word-break: break-word; }
 .edit-history-meta { flex: 0 0 auto; font-size: 10.5px; color: var(--ink-muted); white-space: nowrap; }
+
+
+/* ═══════════════════════════════════════════ 이미지 크게 보기 (라이트박스) */
+.ba-img.is-zoomable, .result-image.is-zoomable { cursor: zoom-in; }
+body.lightbox-open { overflow: hidden; }
+.lightbox {
+  position: fixed; inset: 0; z-index: 1000; padding: 56px 14px 16px;
+  background: rgba(6, 10, 18, 0.9); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px;
+}
+.lightbox[hidden] { display: none; }
+.lightbox-figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; min-height: 0; }
+.lightbox-img {
+  max-width: 96vw; max-height: 78vh; width: auto; height: auto; object-fit: contain;
+  border-radius: 12px; background: rgba(255, 255, 255, 0.05); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  display: block;
+}
+.lightbox-caption { color: #e8eef7; font-size: 12.5px; font-weight: 600; text-align: center; max-width: 92vw; line-height: 1.45; word-break: break-word; }
+.lightbox-close {
+  position: fixed; top: 12px; right: 12px; z-index: 1; min-height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(15, 23, 42, 0.78); color: #fff;
+  border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.lightbox-close:hover { background: rgba(15, 23, 42, 0.98); }
+.lightbox-close:focus-visible, .lightbox-navbtn:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }
+.lightbox-nav { display: flex; align-items: center; gap: 12px; }
+.lightbox-nav[hidden] { display: none; }
+.lightbox-navbtn {
+  min-height: 42px; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(15, 23, 42, 0.78);
+  color: #fff; border-radius: 999px; padding: 8px 18px; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.lightbox-navbtn:disabled { opacity: 0.35; cursor: default; }
+.lightbox-pos { color: #cbd5e1; font-size: 12.5px; font-weight: 700; min-width: 44px; text-align: center; }
+.step-item.is-active { box-shadow: 0 0 0 2px var(--accent-soft); }

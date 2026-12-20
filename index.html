@@ -9,7 +9,7 @@
   <meta name="description" content="Grok 스튜디오 — Google 로그인 뒤에만 열리는 Grok 이미지 생성·연속 수정·영상 생성 웹앱">
   <title>✨ Grok 스튜디오</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <!-- ───────────────────────────── 로그인 게이트 ───────────────────────────── -->
@@ -120,7 +120,7 @@
           </div>
 
           <div id="image-result-done" class="image-result" hidden>
-            <img id="image-result-img" class="result-image" alt="생성된 이미지">
+            <img id="image-result-img" class="result-image is-zoomable" alt="생성된 이미지" title="눌러서 크게 보기 🔍">
             <div class="result-links">
               <a id="image-result-open" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer">↗ 새 탭에서 열기</a>
               <a id="image-result-download" class="btn btn-soft btn-sm" href="#" download>⬇ 다운로드</a>
@@ -128,7 +128,7 @@
 
             <!-- 수정 단계 스트립 (원본 → 1차 → 2차 …) -->
             <div id="image-steps-wrap" class="steps-wrap" hidden>
-              <span class="steps-label">수정 단계 <span class="muted">· 눌러서 그 단계 보기 · 이어서 계속 수정할 수 있어요</span></span>
+              <span class="steps-label">수정 단계 <span class="muted">· 썸네일을 누르면 바로 그 장면이 보여요 · 이미지를 누르면 🔍 크게 보기</span></span>
               <div id="image-steps" class="step-strip" role="listbox" aria-label="수정 단계"></div>
             </div>
 
@@ -436,17 +436,17 @@
             <!-- 원본(1번) 보기: 단계 스트립에서 원본을 눌렀을 때 -->
             <div id="edit-original-view" class="original-view" hidden>
               <figure class="ba-figure">
-                <img id="edit-original-img" class="ba-img" alt="1번 원본 사진">
+                <img id="edit-original-img" class="ba-img is-zoomable" alt="1번 원본 사진" title="눌러서 크게 보기 🔍">
                 <figcaption id="edit-original-caption" class="ba-caption">원본 · 1번 사진 (바탕)</figcaption>
               </figure>
             </div>
             <div id="edit-compare" class="before-after">
               <figure class="ba-figure">
-                <img id="edit-before-img" class="ba-img" alt="수정 전 사진">
+                <img id="edit-before-img" class="ba-img is-zoomable" alt="수정 전 사진" title="눌러서 크게 보기 🔍">
                 <figcaption id="edit-before-caption" class="ba-caption">Before · 1번 원본</figcaption>
               </figure>
               <figure class="ba-figure">
-                <img id="edit-after-img" class="ba-img" alt="수정 후 결과 사진">
+                <img id="edit-after-img" class="ba-img is-zoomable" alt="수정 후 결과 사진" title="눌러서 크게 보기 🔍">
                 <figcaption id="edit-after-caption" class="ba-caption">After · 1차 수정</figcaption>
               </figure>
             </div>
@@ -457,7 +457,7 @@
 
             <!-- 수정 단계 스트립 (원본 → 1차 → 2차 …) -->
             <div id="edit-steps-wrap" class="steps-wrap" hidden>
-              <span class="steps-label">수정 단계 <span class="muted">· 눌러서 그 단계 보기 · 이어서 계속 수정할 수 있어요</span></span>
+              <span class="steps-label">수정 단계 <span class="muted">· 썸네일을 누르면 바로 그 장면이 보여요 · 이미지를 누르면 🔍 크게 보기</span></span>
               <div id="edit-steps" class="step-strip" role="listbox" aria-label="수정 단계"></div>
             </div>
 
@@ -519,12 +519,26 @@
     </footer>
   </div>
 
+  <!-- 🔍 이미지 크게 보기 (라이트박스) — 이미지·단계 클릭으로 즉시 열림 · Esc/배경 클릭으로 닫힘 -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="이미지 크게 보기" hidden>
+    <button id="lightbox-close" class="lightbox-close" type="button" aria-label="닫기 (Esc)">✕ 닫기</button>
+    <figure class="lightbox-figure">
+      <img id="lightbox-img" class="lightbox-img" alt="크게 보는 이미지">
+      <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
+    </figure>
+    <div id="lightbox-nav" class="lightbox-nav" hidden>
+      <button id="lightbox-prev" class="lightbox-navbtn" type="button" aria-label="이전 장면">‹ 이전</button>
+      <span id="lightbox-pos" class="lightbox-pos"></span>
+      <button id="lightbox-next" class="lightbox-navbtn" type="button" aria-label="다음 장면">다음 ›</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toast-text"></span>
   </div>
 
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

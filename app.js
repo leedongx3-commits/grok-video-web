@@ -176,6 +176,9 @@
     editChains: {},      // 이 탭(세션)에만 있는 체인 기준 이미지: chainId -> { id, anchorUrl, anchorName, anchorWidth, anchorHeight, blobUrl }
     editChainId: null,   // 지금 결과 카드가 보여 주는 체인
     editOriginalView: false, // 단계 스트립에서 원본(1번)을 눌러 보는 중
+    // 🔍 이미지 크게 보기(라이트박스) — 원본(1번) → 1차 → 2차… 장면을 넘겨 보며 비교
+    lightboxItems: [],
+    lightboxIndex: 0,
     // 영상 연장 패널
     extendFor: null,
     extendDuration: EXTEND_DEFAULT_DURATION,
@@ -2148,7 +2151,8 @@
       btn.appendChild(img);
       btn.appendChild(el('span', 'step-name', label));
       btn.addEventListener('click', function () {
-        if (state.imageFollowupSubmitting || idx === chain.activeIndex) return;
+        if (state.imageFollowupSubmitting) return;
+        if (idx === chain.activeIndex) { openImageLightboxFor(s.imageUrl); return; }
         chain.activeIndex = idx;
         var errEl = $('image-followup-error'); if (errEl) errEl.hidden = true;
         var note = $('image-to-video-note'); if (note) note.hidden = true;
@@ -2813,6 +2817,8 @@
       orig.appendChild(el('span', 'step-name', '원본(1번)'));
       if (!origActive) {
         orig.addEventListener('click', function () { selectEditOriginal(chainId); });
+      } else {
+        orig.addEventListener('click', function () { openEditLightboxFor(anchorUrl); });
       }
       host.appendChild(orig);
     }
@@ -2849,6 +2855,9 @@
           var card = $('edit-result-card');
           if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
+      } else {
+        // 지금 보고 있는 단계를 한 번 더 누르면 바로 크게 보기(라이트박스)
+        btn.addEventListener('click', function () { openEditLightboxFor(r.afterUrl); });
       }
       host.appendChild(btn);
     });
@@ -3126,6 +3135,113 @@
     });
   }
 
+  // ────────────────────────────────────────────────────── 이미지 크게 보기 (라이트박스)
+  function editSceneItems(chainId) {
+    var items = [];
+    var chainInfo = chainId ? state.editChains[chainId] : null;
+    var anchorUrl = chainInfo && chainInfo.anchorUrl ? chainInfo.anchorUrl : null;
+    var chain = chainId ? editChainItems(chainId) : [];
+    if (!anchorUrl) {
+      for (var i = 0; i < chain.length; i += 1) {
+        var fr = state.editResults[chain[i].id];
+        if (fr && fr.beforeUrl) { anchorUrl = fr.beforeUrl; break; }
+      }
+    }
+    var oname = (chainInfo && chainInfo.anchorName) ? (' · ' + chainInfo.anchorName) : '';
+    if (anchorUrl) items.push({ url: anchorUrl, label: '원본(1번) — 모든 수정의 바탕' + oname });
+    chain.forEach(function (ci, idx) {
+      var r = state.editResults[ci.id];
+      if (!r || !r.afterUrl) return;
+      var stepNo = ci.stepIndex || (idx + 1);
+      items.push({
+        url: r.afterUrl,
+        label: stepNo + '차 수정 · “' + truncate(ci.prompt || '', 90) + '”' + (ci.anchorUsed ? ' · 🧷 원본 기준 참조' : '') + (ci.preserve === false ? ' · 바탕 유지 OFF' : '')
+      });
+    });
+    return items;
+  }
+
+  function imageSceneItems(chain) {
+    var items = [];
+    if (!chain || !chain.steps) return items;
+    chain.steps.forEach(function (st, idx) {
+      if (!st || !st.imageUrl) return;
+      items.push({
+        url: st.imageUrl,
+        label: (idx === 0 ? '원본 — 처음 만든 이미지' : idx + '차 수정') + ' · “' + truncate(st.prompt || '', 90) + '”'
+      });
+    });
+    return items;
+  }
+
+  function renderLightbox() {
+    var items = state.lightboxItems || [];
+    if (!items.length) return;
+    var idx = Math.max(0, Math.min(items.length - 1, state.lightboxIndex));
+    state.lightboxIndex = idx;
+    var cur = items[idx];
+    var img = $('lightbox-img');
+    if (img) { img.src = cur.url; img.alt = cur.label || '크게 보는 이미지'; }
+    var cap = $('lightbox-caption');
+    if (cap) cap.textContent = cur.label || '';
+    var nav = $('lightbox-nav');
+    if (nav) nav.hidden = items.length < 2;
+    var pos = $('lightbox-pos');
+    if (pos) pos.textContent = (idx + 1) + ' / ' + items.length;
+    var prev = $('lightbox-prev');
+    var next = $('lightbox-next');
+    if (prev) prev.disabled = idx <= 0;
+    if (next) next.disabled = idx >= items.length - 1;
+  }
+
+  function openLightbox(items, index) {
+    if (!items || !items.length) return;
+    var idx = (typeof index === 'number' && index >= 0 && index < items.length) ? index : 0;
+    state.lightboxItems = items;
+    state.lightboxIndex = idx;
+    var box = $('lightbox');
+    if (!box) return;
+    box.hidden = false;
+    document.body.classList.add('lightbox-open');
+    renderLightbox();
+    var closeBtn = $('lightbox-close');
+    if (closeBtn) { try { closeBtn.focus(); } catch (e) { /* noop */ } }
+  }
+
+  function closeLightbox() {
+    var box = $('lightbox');
+    if (!box || box.hidden) return;
+    box.hidden = true;
+    document.body.classList.remove('lightbox-open');
+    var img = $('lightbox-img');
+    if (img) img.removeAttribute('src');
+  }
+
+  function stepLightbox(dir) {
+    var items = state.lightboxItems || [];
+    if (items.length < 2) return;
+    var idx = state.lightboxIndex + dir;
+    if (idx < 0 || idx >= items.length) return;
+    state.lightboxIndex = idx;
+    renderLightbox();
+  }
+
+  function openEditLightboxFor(url) {
+    var items = editSceneItems(state.editChainId);
+    if (!items.length) return;
+    var idx = 0;
+    for (var i = 0; i < items.length; i += 1) { if (items[i].url === url) { idx = i; break; } }
+    openLightbox(items, idx);
+  }
+
+  function openImageLightboxFor(url) {
+    var items = imageSceneItems(currentImageChain());
+    if (!items.length) return;
+    var idx = 0;
+    for (var i = 0; i < items.length; i += 1) { if (items[i].url === url) { idx = i; break; } }
+    openLightbox(items, idx);
+  }
+
   // ─────────────────────────────────────────────────────────── 로그인 게이트
   function setupGoogle() {
     var box = $('google-button');
@@ -3377,6 +3493,7 @@
     state.editChainId = null;
     state.editOriginalView = false;
     clearEditPhotos();
+    closeLightbox();
     if ($('edit-btn')) $('edit-btn').disabled = false;
     if ($('edit-followup-btn')) $('edit-followup-btn').disabled = false;
     state.imageSubmitting = false;
@@ -3614,6 +3731,35 @@
           : '원본 기준 참조 OFF — 직전 결과 1장만 보내요.', 3200);
       });
     });
+    // 🔍 이미지 클릭 → 크게 보기(라이트박스) · 단계 장면을 넘겨 보며 비교
+    [['edit-before-img', openEditLightboxFor], ['edit-after-img', openEditLightboxFor], ['edit-original-img', openEditLightboxFor], ['image-result-img', openImageLightboxFor]].forEach(function (pair) {
+      var node = $(pair[0]);
+      if (!node) return;
+      node.addEventListener('click', function () {
+        var u = node.getAttribute('src');
+        if (u) pair[1](u);
+      });
+    });
+    var lbBox = $('lightbox');
+    if (lbBox) {
+      lbBox.addEventListener('click', function (e) {
+        if (e.target === lbBox) closeLightbox(); // 배경 클릭으로 닫기
+      });
+    }
+    var lbClose = $('lightbox-close');
+    if (lbClose) lbClose.addEventListener('click', function (e) { e.stopPropagation(); closeLightbox(); });
+    var lbPrev = $('lightbox-prev');
+    if (lbPrev) lbPrev.addEventListener('click', function (e) { e.stopPropagation(); stepLightbox(-1); });
+    var lbNext = $('lightbox-next');
+    if (lbNext) lbNext.addEventListener('click', function (e) { e.stopPropagation(); stepLightbox(1); });
+    document.addEventListener('keydown', function (e) {
+      var box = $('lightbox');
+      if (!box || box.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stepLightbox(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepLightbox(1); }
+    });
+
     // 명령 예시 칩: 누르면 입력칸에 채워 준다
     Array.prototype.forEach.call(document.querySelectorAll('.example-chip[data-edit-example]'), function (chip) {
       chip.addEventListener('click', function () {
