@@ -3010,7 +3010,7 @@
       var r = state.editResults[ci.id];
       var stepNo = ci.stepIndex || (idx + 1);
       var active = !originalView && ci.id === activeId;
-      var stepWrap = el('div', 'step-item' + (active ? ' is-active' : '') + (r ? '' : ' is-missing'));
+      var stepWrap = el('div', 'step-item step-with-del' + (active ? ' is-active' : '') + (r ? '' : ' is-missing'));
       stepWrap.setAttribute('role', 'option');
       stepWrap.setAttribute('aria-selected', active ? 'true' : 'false');
 

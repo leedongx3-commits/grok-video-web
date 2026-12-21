@@ -9,7 +9,7 @@
   <meta name="description" content="Grok 스튜디오 — Google 로그인 뒤에만 열리는 Grok 이미지 생성·연속 수정·영상 생성 웹앱">
   <title>preview — Grok 스튜디오</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <!-- 임시 프리뷰(_preview.html) — 자동 UI 확인용. 커밋 후 삭제한다. 비밀값 없음 -->
@@ -25,8 +25,9 @@
     };
     try {
       sessionStorage.setItem('grok-video.session', JSON.stringify({ token: 'preview-token', email: 'preview@example.com', name: 'preview', exp: Date.now() + 3600000 }));
-      sessionStorage.setItem('grok-video.mode', 'edit');
-      if (new URLSearchParams(location.search).get('reset') === '1') {
+      var pvq = new URLSearchParams(location.search);
+      sessionStorage.setItem('grok-video.mode', (pvq.get('mode') === 'image') ? 'image' : 'edit');
+      if (pvq.get('reset') === '1') {
         ['grok-video.images.v1','grok-video.edits.v1','grok-video.recent.v1','grok-video.edit-prefs.v1','grok-video.theme'].forEach(function (k) { localStorage.removeItem(k); });
       }
     } catch (err) { /* noop */ }
@@ -607,6 +608,6 @@
 
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
