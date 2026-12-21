@@ -9,7 +9,7 @@
   <meta name="description" content="Grok 스튜디오 — Google 로그인 뒤에만 열리는 Grok 이미지 생성·연속 수정·영상 생성 웹앱">
   <title>✨ Grok 스튜디오</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <!-- ───────────────────────────── 로그인 게이트 ───────────────────────────── -->
@@ -453,11 +453,12 @@
             <div class="result-links">
               <a id="edit-result-open" class="btn btn-soft btn-sm" href="#" target="_blank" rel="noopener noreferrer">↗ 새 탭에서 열기</a>
               <a id="edit-result-download" class="btn btn-soft btn-sm" href="#" download>⬇ 다운로드</a>
+              <button id="edit-scene-delete" class="btn btn-soft btn-sm btn-danger-soft" type="button" title="지금 보고 있는 수정 결과 장면을 바로 삭제" hidden>🗑 이 장면 삭제</button>
             </div>
 
             <!-- 수정 단계 스트립 (원본 → 1차 → 2차 …) -->
             <div id="edit-steps-wrap" class="steps-wrap" hidden>
-              <span class="steps-label">수정 단계 <span class="muted">· 썸네일을 누르면 바로 그 장면이 보여요 · 이미지를 누르면 🔍 크게 보기</span></span>
+              <span class="steps-label">수정 단계 <span class="muted">· 썸네일을 누르면 바로 그 장면이 보여요 · ✕로 바로 삭제 · 이미지를 누르면 🔍 크게 보기</span></span>
               <div id="edit-steps" class="step-strip" role="listbox" aria-label="수정 단계"></div>
             </div>
 
@@ -531,14 +532,16 @@
       <span id="lightbox-pos" class="lightbox-pos"></span>
       <button id="lightbox-next" class="lightbox-navbtn" type="button" aria-label="다음 장면">다음 ›</button>
     </div>
+    <button id="lightbox-delete" class="lightbox-delbtn" type="button" aria-label="지금 보고 있는 수정 결과 장면을 바로 삭제" hidden>🗑 이 장면 삭제</button>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toast-text"></span>
+    <button id="toast-undo" class="toast-undo" type="button" hidden>실행 취소</button>
   </div>
 
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

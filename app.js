@@ -149,6 +149,7 @@
     googleAttempts: 0,
     googleTimer: 0,
     toastTimer: 0,
+    toastUndo: null,       // 토스트의 ‘실행 취소’ 버튼에 연결된 함수 (5초 뒤 사라짐)
     elapsedTimer: 0,
     submitting: false,
     photo: null,
@@ -1716,6 +1717,8 @@
 
     errBox.hidden = true;
     note.hidden = true;
+    var sceneDelBtn = $('edit-scene-delete');
+    if (sceneDelBtn) sceneDelBtn.hidden = true;
 
     if (pending) {
       promptView.textContent = '“' + truncate(pending.prompt, 160) + '” · ' + pending.model + (pending.inputCount > 1 ? ' · 입력 ' + pending.inputCount + '장' : '');
@@ -1784,6 +1787,7 @@
     doneView.hidden = false;
     if (compareView) compareView.hidden = false;
     if (originalViewEl) originalViewEl.hidden = true;
+    if (sceneDelBtn) sceneDelBtn.hidden = false;
 
     var beforeImg = $('edit-before-img');
     var afterImg = $('edit-after-img');
@@ -1878,8 +1882,10 @@
     }
     if (idx < 0) return;
     var removedItem = state.editRecent[idx];
+    var removedAnchorUrl = editChainAnchorUrl(removedItem.chainId);
     state.editRecent.splice(idx, 1);
     revokeEditResult(id);
+    renumberEditChain(removedItem.chainId, removedAnchorUrl);
     var chainStillUsed = state.editRecent.some(function (it) { return it.chainId === removedItem.chainId; });
     if (!chainStillUsed && removedItem.chainId && state.editChains[removedItem.chainId]) {
       var ch = state.editChains[removedItem.chainId];
@@ -2789,20 +2795,197 @@
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
+  // ───────────────────────────────────────────── 사진 수정 장면 삭제 · 실행 취소
+  function editChainAnchorUrl(chainId) {
+    if (!chainId) return null;
+    var chainInfo = state.editChains[chainId];
+    if (chainInfo && chainInfo.anchorUrl) return chainInfo.anchorUrl;
+    var items = editChainItems(chainId);
+    for (var i = 0; i < items.length; i += 1) {
+      var r = state.editResults[items[i].id];
+      if (r && r.beforeUrl) return r.beforeUrl;
+    }
+    return null;
+  }
+
+  // 체인에서 빠진 단계가 있으면 번호(1차·2차…)·부모·Before 기준을 순서대로 다시 맞춘다
+  function renumberEditChain(chainId, anchorUrl) {
+    if (!chainId) return [];
+    var remaining = editChainItems(chainId);
+    var anchor = anchorUrl || editChainAnchorUrl(chainId);
+    for (var j = 0; j < remaining.length; j += 1) {
+      var it = remaining[j];
+      it.stepIndex = j + 1;
+      it.parentId = j === 0 ? null : remaining[j - 1].id;
+      var res = state.editResults[it.id];
+      if (res) {
+        var prevRes = j === 0 ? null : state.editResults[remaining[j - 1].id];
+        var nextBefore = j === 0 ? anchor : (prevRes && prevRes.afterUrl);
+        if (nextBefore) res.beforeUrl = nextBefore;
+      }
+    }
+    return remaining;
+  }
+
+  function cleanupEditChainIfUnused(chainId) {
+    if (!chainId) return;
+    var used = state.editRecent.some(function (it) { return it.chainId === chainId; });
+    if (used) return;
+    if (state.editChainId === chainId) return; // 원본 보기 등으로 아직 쓰는 중
+    var ch = state.editChains[chainId];
+    if (ch) {
+      if (ch.blobUrl) { try { URL.revokeObjectURL(ch.blobUrl); } catch (err) { /* noop */ } }
+      delete state.editChains[chainId];
+    }
+  }
+
+  // 수정 결과 장면 즉시 삭제 — 클릭 즉시 지우고 5초 ‘실행 취소’ 토스트로 되돌릴 수 있다
+  function deleteEditScene(itemId, opts) {
+    opts = opts || {};
+    if (state.editSubmitting) {
+      showToast('수정이 끝난 뒤에 장면을 삭제할 수 있어요.', 3200);
+      return;
+    }
+    var idx = -1;
+    for (var i = 0; i < state.editRecent.length; i += 1) {
+      if (state.editRecent[i].id === itemId) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var item = state.editRecent[idx];
+    var chainId = item.chainId || state.editChainId;
+    var chainItems = editChainItems(chainId);
+    var posInChain = -1;
+    for (var k = 0; k < chainItems.length; k += 1) {
+      if (chainItems[k].id === itemId) { posInChain = k; break; }
+    }
+    if (posInChain < 0) return;
+
+    var stepNo = item.stepIndex || (posInChain + 1);
+    var anchorUrl = editChainAnchorUrl(chainId);
+    var wasActive = !state.editOriginalView && state.editActiveId === itemId;
+    var wasLightbox = !!(opts.fromLightbox && $('lightbox') && !$('lightbox').hidden);
+    var lightboxIdx = (typeof opts.lightboxIndex === 'number') ? opts.lightboxIndex : state.lightboxIndex;
+
+    // 실행 취소용 스냅샷 (5초 동안 보관)
+    var snapshot = {
+      chainId: chainId,
+      recent: JSON.parse(JSON.stringify(state.editRecent)),
+      results: {},
+      chain: null,
+      activeId: state.editActiveId,
+      chainIdActive: state.editChainId,
+      originalView: state.editOriginalView
+    };
+    chainItems.forEach(function (ci) {
+      var rr = state.editResults[ci.id];
+      if (rr) {
+        snapshot.results[ci.id] = {
+          beforeUrl: rr.beforeUrl, afterUrl: rr.afterUrl,
+          mimeType: rr.mimeType, ext: rr.ext, blobUrl: null
+        };
+      }
+    });
+    var ch = state.editChains[chainId];
+    if (ch) {
+      snapshot.chain = {
+        id: ch.id, anchorUrl: ch.anchorUrl, anchorName: ch.anchorName,
+        anchorWidth: ch.anchorWidth, anchorHeight: ch.anchorHeight, blobUrl: null
+      };
+    }
+
+    // 1) 목록·결과 이미지에서 제거
+    state.editRecent.splice(idx, 1);
+    revokeEditResult(itemId);
+
+    // 2) 남은 단계 번호·부모·Before 기준 재정렬
+    var remaining = renumberEditChain(chainId, anchorUrl);
+    saveEditRecent();
+
+    // 3) 지금 보던 장면이면 바로 앞 장면(없으면 원본 1번)으로 전환
+    if (wasActive) {
+      var prevTarget = null;
+      for (var p = posInChain - 1; p >= 0; p -= 1) {
+        if (state.editResults[chainItems[p].id]) { prevTarget = chainItems[p]; break; }
+      }
+      state.editPending = null;
+      state.editChainId = chainId;
+      if (prevTarget) {
+        state.editOriginalView = false;
+        state.editActiveId = prevTarget.id;
+      } else if (anchorUrl) {
+        state.editActiveId = null;
+        state.editOriginalView = true;
+      } else if (remaining.length && state.editResults[remaining[0].id]) {
+        state.editOriginalView = false;
+        state.editActiveId = remaining[0].id;
+      } else {
+        state.editActiveId = null;
+        state.editOriginalView = false;
+        if (state.editChainId === chainId) state.editChainId = null;
+      }
+    }
+
+    // 4) 라이트박스가 열려 있으면 남은 다음/이전 장면으로 이동(없으면 원본 1번)
+    if (wasLightbox) {
+      var newItems = editSceneItems(chainId);
+      if (!newItems.length) {
+        closeLightbox();
+      } else {
+        var newIdx = Math.max(0, Math.min(newItems.length - 1, lightboxIdx));
+        state.lightboxItems = newItems;
+        state.lightboxIndex = newIdx;
+        renderLightbox();
+      }
+    }
+
+    renderEditRecent();
+    renderEditResult();
+    cleanupEditChainIfUnused(chainId);
+    showUndoToast('🗑 ' + stepNo + '차 수정 장면을 삭제했어요.', function () {
+      undoDeleteEditScene(snapshot, itemId);
+    }, 5000);
+  }
+
+  function undoDeleteEditScene(snapshot, itemId) {
+    if (!snapshot) return;
+    state.editRecent = JSON.parse(JSON.stringify(snapshot.recent));
+    Object.keys(snapshot.results).forEach(function (id) {
+      state.editResults[id] = snapshot.results[id];
+    });
+    if (snapshot.chain) state.editChains[snapshot.chainId] = snapshot.chain;
+    state.editPending = null;
+    state.editActiveId = snapshot.activeId;
+    state.editChainId = snapshot.chainIdActive || snapshot.chainId;
+    state.editOriginalView = !!snapshot.originalView;
+
+    var lb = $('lightbox');
+    if (lb && !lb.hidden) {
+      var newItems = editSceneItems(state.editChainId || snapshot.chainId);
+      if (!newItems.length) {
+        closeLightbox();
+      } else {
+        var newIdx = 0;
+        for (var i = 0; i < newItems.length; i += 1) {
+          if (newItems[i].itemId === itemId) { newIdx = i; break; }
+        }
+        state.lightboxItems = newItems;
+        state.lightboxIndex = newIdx;
+        renderLightbox();
+      }
+    }
+    saveEditRecent();
+    renderEditRecent();
+    renderEditResult();
+    showToast('↩️ 삭제를 취소했어요 — 장면을 되돌렸어요.', 3200);
+  }
+
   function renderEditSteps(chainId, activeId, originalView) {
     var wrap = $('edit-steps-wrap');
     var host = $('edit-steps');
     if (!wrap || !host) return;
     host.textContent = '';
     var chain = chainId ? editChainItems(chainId) : [];
-    var chainInfo = chainId ? state.editChains[chainId] : null;
-    var anchorUrl = chainInfo && chainInfo.anchorUrl ? chainInfo.anchorUrl : null;
-    if (!anchorUrl) {
-      for (var i = 0; i < chain.length; i += 1) {
-        var fr = state.editResults[chain[i].id];
-        if (fr && fr.beforeUrl) { anchorUrl = fr.beforeUrl; break; }
-      }
-    }
+    var anchorUrl = editChainAnchorUrl(chainId);
     if (anchorUrl) {
       var origActive = !!originalView;
       var orig = el('button', 'step-item step-original' + (origActive ? ' is-active' : ''));
@@ -2827,11 +3010,14 @@
       var r = state.editResults[ci.id];
       var stepNo = ci.stepIndex || (idx + 1);
       var active = !originalView && ci.id === activeId;
-      var btn = el('button', 'step-item' + (active ? ' is-active' : '') + (r ? '' : ' is-missing'));
+      var stepWrap = el('div', 'step-item' + (active ? ' is-active' : '') + (r ? '' : ' is-missing'));
+      stepWrap.setAttribute('role', 'option');
+      stepWrap.setAttribute('aria-selected', active ? 'true' : 'false');
+
+      var btn = el('button', 'step-open');
       btn.type = 'button';
-      btn.setAttribute('role', 'option');
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
       btn.title = stepNo + '차 수정 · ' + truncate(ci.prompt || '', 80) + (r ? '' : ' (이미지 미보관)');
+      btn.setAttribute('aria-label', stepNo + '차 수정 결과 보기 · ' + truncate(ci.prompt || '', 80));
       if (r) {
         var img = el('img', 'step-thumb');
         img.src = r.afterUrl;
@@ -2859,7 +3045,21 @@
         // 지금 보고 있는 단계를 한 번 더 누르면 바로 크게 보기(라이트박스)
         btn.addEventListener('click', function () { openEditLightboxFor(r.afterUrl); });
       }
-      host.appendChild(btn);
+      stepWrap.appendChild(btn);
+
+      if (r) {
+        // 🗑 수정 결과 장면 바로 삭제 (원본 1번에는 두지 않는다)
+        var delBtn = el('button', 'step-del', '✕');
+        delBtn.type = 'button';
+        delBtn.title = stepNo + '차 수정 장면 삭제';
+        delBtn.setAttribute('aria-label', stepNo + '차 수정 장면 삭제');
+        delBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          deleteEditScene(ci.id);
+        });
+        stepWrap.appendChild(delBtn);
+      }
+      host.appendChild(stepWrap);
     });
 
     wrap.hidden = host.children.length === 0;
@@ -2924,6 +3124,7 @@
 
   // 사진 수정 결과를 처음 공통 성공 처리 (첫 수정·계속 수정·원본에서 다시 수정 모두 여기로)
   function completeEditSuccess(opts) {
+    if (state.toastUndo) hideToast(); // 삭제 직후 새 수정이 끝나면 이전 ‘실행 취소’는 의미가 없으니 닫는다
     var prompt = opts.prompt;
     var model = opts.model;
     var inputUrls = opts.inputUrls || [];
@@ -3139,23 +3340,21 @@
   function editSceneItems(chainId) {
     var items = [];
     var chainInfo = chainId ? state.editChains[chainId] : null;
-    var anchorUrl = chainInfo && chainInfo.anchorUrl ? chainInfo.anchorUrl : null;
+    var anchorUrl = editChainAnchorUrl(chainId);
     var chain = chainId ? editChainItems(chainId) : [];
-    if (!anchorUrl) {
-      for (var i = 0; i < chain.length; i += 1) {
-        var fr = state.editResults[chain[i].id];
-        if (fr && fr.beforeUrl) { anchorUrl = fr.beforeUrl; break; }
-      }
-    }
     var oname = (chainInfo && chainInfo.anchorName) ? (' · ' + chainInfo.anchorName) : '';
-    if (anchorUrl) items.push({ url: anchorUrl, label: '원본(1번) — 모든 수정의 바탕' + oname });
+    if (anchorUrl) items.push({ url: anchorUrl, label: '원본(1번) — 모든 수정의 바탕' + oname, isOriginal: true, chainId: chainId });
     chain.forEach(function (ci, idx) {
       var r = state.editResults[ci.id];
       if (!r || !r.afterUrl) return;
       var stepNo = ci.stepIndex || (idx + 1);
       items.push({
         url: r.afterUrl,
-        label: stepNo + '차 수정 · “' + truncate(ci.prompt || '', 90) + '”' + (ci.anchorUsed ? ' · 🧷 원본 기준 참조' : '') + (ci.preserve === false ? ' · 바탕 유지 OFF' : '')
+        label: stepNo + '차 수정 · “' + truncate(ci.prompt || '', 90) + '”' + (ci.anchorUsed ? ' · 🧷 원본 기준 참조' : '') + (ci.preserve === false ? ' · 바탕 유지 OFF' : ''),
+        itemId: ci.id,
+        chainId: chainId,
+        stepNo: stepNo,
+        isOriginal: false
       });
     });
     return items;
@@ -3192,6 +3391,8 @@
     var next = $('lightbox-next');
     if (prev) prev.disabled = idx <= 0;
     if (next) next.disabled = idx >= items.length - 1;
+    var del = $('lightbox-delete');
+    if (del) del.hidden = !(cur && cur.itemId);
   }
 
   function openLightbox(items, index) {
@@ -3524,14 +3725,35 @@
 
   // ─────────────────────────────────────────────────────────── 토스트
   function showToast(text, ms) {
+    var undoBtn = $('toast-undo');
+    if (undoBtn) undoBtn.hidden = true;
+    state.toastUndo = null;
     $('toast-text').textContent = text;
     $('toast').hidden = false;
     window.clearTimeout(state.toastTimer);
     state.toastTimer = window.setTimeout(hideToast, ms || 3200);
   }
 
+  // 5초 동안 ‘실행 취소’ 버튼을 눌러 되돌릴 수 있는 토스트 (수정 장면 삭제 등)
+  function showUndoToast(text, onUndo, ms) {
+    $('toast-text').textContent = text;
+    var undoBtn = $('toast-undo');
+    if (undoBtn) {
+      undoBtn.hidden = false;
+      undoBtn.disabled = false;
+      undoBtn.textContent = '실행 취소';
+    }
+    state.toastUndo = (typeof onUndo === 'function') ? onUndo : null;
+    $('toast').hidden = false;
+    window.clearTimeout(state.toastTimer);
+    state.toastTimer = window.setTimeout(hideToast, ms || 5000);
+  }
+
   function hideToast() {
     window.clearTimeout(state.toastTimer);
+    state.toastUndo = null;
+    var undoBtn = $('toast-undo');
+    if (undoBtn) undoBtn.hidden = true;
     var t = $('toast');
     if (t) t.hidden = true;
   }
@@ -3739,6 +3961,27 @@
         var u = node.getAttribute('src');
         if (u) pair[1](u);
       });
+    });
+    // 🗑 수정 장면 바로 삭제 — 메인 미리보기 · 라이트박스 · 토스트 ‘실행 취소’
+    var sceneDelBtn = $('edit-scene-delete');
+    if (sceneDelBtn) sceneDelBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (state.editActiveId && !state.editOriginalView) deleteEditScene(state.editActiveId);
+    });
+    var lbDelete = $('lightbox-delete');
+    if (lbDelete) lbDelete.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var items = state.lightboxItems || [];
+      var cur = items[state.lightboxIndex];
+      if (!cur || !cur.itemId) return;
+      deleteEditScene(cur.itemId, { fromLightbox: true, lightboxIndex: state.lightboxIndex });
+    });
+    var toastUndo = $('toast-undo');
+    if (toastUndo) toastUndo.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var fn = state.toastUndo;
+      hideToast();
+      if (fn) fn();
     });
     var lbBox = $('lightbox');
     if (lbBox) {
